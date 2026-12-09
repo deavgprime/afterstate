@@ -1,0 +1,26 @@
+name: Bug report
+description: Report an incorrect verdict, execution failure or documentation issue.
+body:
+  - type: markdown
+    attributes:
+      value: Do not include private journals, credentials, raw checkpoint images or provider identifiers.
+  - type: input
+    id: version
+    attributes:
+      label: Version and platform
+      description: Tool version, OS and architecture. Avoid machine identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Use owned disposable environments and synthetic data.
+    validations:
+      required: true

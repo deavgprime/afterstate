@@ -1,0 +1,73 @@
+{
+  "version": "afterstate/v1",
+  "contract": {
+    "version": "afterstate/v1",
+    "operation": "reset",
+    "rules": [
+      {
+        "probe": "tmp_visible",
+        "expectation": "remove"
+      }
+    ]
+  },
+  "source": "11111111111111111111111111111111",
+  "destination": "11111111111111111111111111111111",
+  "prepared": {
+    "binding": {
+      "session": "22222222222222222222222222222222",
+      "attempt": "33333333333333333333333333333333",
+      "contract": "9475340773d3c8f086536eecc4b2cdc7e32264b4f12a679dfb02092f431aec28",
+      "generation": "11111111111111111111111111111111",
+      "sequence": 1,
+      "phase": "prepared"
+    },
+    "status": "complete",
+    "observations": [
+      {
+        "probe": "tmp_visible",
+        "state": "matching"
+      }
+    ]
+  },
+  "transition": {
+    "binding": {
+      "session": "22222222222222222222222222222222",
+      "attempt": "33333333333333333333333333333333",
+      "contract": "9475340773d3c8f086536eecc4b2cdc7e32264b4f12a679dfb02092f431aec28",
+      "generation": "11111111111111111111111111111111",
+      "sequence": 2,
+      "phase": "transitioned"
+    },
+    "status": "complete",
+    "observations": []
+  },
+  "observed": {
+    "binding": {
+      "session": "22222222222222222222222222222222",
+      "attempt": "33333333333333333333333333333333",
+      "contract": "9475340773d3c8f086536eecc4b2cdc7e32264b4f12a679dfb02092f431aec28",
+      "generation": "11111111111111111111111111111111",
+      "sequence": 3,
+      "phase": "observed"
+    },
+    "status": "complete",
+    "observations": [
+      {
+        "probe": "tmp_visible",
+        "state": "absent"
+      }
+    ]
+  },
+  "cleanup": {
+    "binding": {
+      "session": "22222222222222222222222222222222",
+      "attempt": "33333333333333333333333333333333",
+      "contract": "9475340773d3c8f086536eecc4b2cdc7e32264b4f12a679dfb02092f431aec28",
+      "generation": "11111111111111111111111111111111",
+      "sequence": 4,
+      "phase": "cleaned"
+    },
+    "status": "complete",
+    "observations": []
+  }
+}

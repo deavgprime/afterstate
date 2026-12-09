@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  unit:
+    name: Unit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Native tests and race detector
+        run: go test -race -shuffle=on ./...
+      - name: Static checks
+        run: go vet ./...
+
+  quality:
+    name: Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install pinned checks
+        env:
+          TOOL_BIN: ${{ runner.temp }}/afterstate-tools
+        run: |
+          sh tests/quality/install-tools.sh
+          echo "$TOOL_BIN" >> "$GITHUB_PATH"
+          python -m pip install -r tests/quality/requirements.txt
+      - name: Language, schema, fuzz and build checks
+        run: make quality
+      - name: Workflow validation
+        run: make workflows
+      - name: Dependency vulnerability scan
+        run: govulncheck ./...
+      - name: Secret scan
+        run: gitleaks git --redact --no-banner .
+      - name: Public files and documentation
+        run: python tests/quality/repository.py
+
+  docker:
+    name: Docker (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            architecture: x86_64
+          - runner: ubuntu-24.04-arm
+            architecture: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Verify native architecture
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: test "$(uname -m)" = "$EXPECTED_ARCHITECTURE"
+      - name: Build guest binary
+        run: make build
+      - name: Required lifecycle controls
+        run: python3 tests/integration/docker.py --binary dist/afterstate > dist/docker-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-${{ matrix.runner }}
+          path: dist/docker-report.json
+          retention-days: 7
+
+  clone:
+    name: Process clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Build controller and pinned CRIU fixture
+        run: |
+          make build
+          docker --host unix:///var/run/docker.sock build -t afterstate-criu:4.3.1 tests/integration/criu
+      - name: Required restored, reseeded and fresh controls
+        run: python3 tests/integration/criu/run.py --binary dist/afterstate > dist/clone-report.json
+      - name: Interrupted clone recovery controls
+        run: python3 tests/integration/criu/cancellation.py --binary dist/afterstate > dist/clone-recovery-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: process-clone
+          path: |
+            dist/clone-report.json
+            dist/clone-recovery-report.json
+          retention-days: 7
+
+  required:
+    name: Required checks
+    if: always()
+    needs: [unit, quality, docker, clone]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all suites to execute successfully
+        env:
+          UNIT: ${{ needs.unit.result }}
+          QUALITY: ${{ needs.quality.result }}
+          DOCKER: ${{ needs.docker.result }}
+          CLONE: ${{ needs.clone.result }}
+        run: |
+          test "$UNIT" = success
+          test "$QUALITY" = success
+          test "$DOCKER" = success
+          test "$CLONE" = success
