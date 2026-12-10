@@ -297,6 +297,7 @@ async def scenario(root, case):
         assert len(set(STATE["setup"])) == 2 and len(set(STATE["agent"])) == 2
         assert len(set(STATE["uploads"])) == 2
         assert result.complete and len(result.trials) == 2
+        assert tuple(item.id for item in result.trials) == tuple(STATE["constructed"])
         assert final["phase"] == "closed"
         assert final["counts"] == {"verified": 2, "failed": 0, "unknown": 0}
         for item in result.trials:
