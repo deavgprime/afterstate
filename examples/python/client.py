@@ -17,18 +17,21 @@ def unique_object(pairs):
     return result
 
 
-def evaluate(executable, evidence, *, clone=False, timeout=15):
+def evaluate(executable, evidence, *, clone=False, application=False, timeout=15):
     """Return the report, including failures and incomplete results.
 
     The caller must inspect exit_code. A contract violation is data, not an
     exception. No private stderr or input content is included in exceptions.
     """
+    if clone and application:
+        raise AuditError("select one evidence type")
+    command = "evaluate-application" if application else "evaluate-clone" if clone else "evaluate"
     payload = json.dumps(evidence, allow_nan=False).encode()
     if len(payload) > 1048576:
         raise AuditError("evidence exceeds the input limit")
     try:
         completed = subprocess.run(
-            [str(executable), "evaluate-clone" if clone else "evaluate"],
+            [str(executable), command],
             input=payload,
             capture_output=True,
             timeout=timeout,
@@ -59,10 +62,24 @@ def evaluate(executable, evidence, *, clone=False, timeout=15):
         if clone
         else {"version", "evidence", "operation", "findings", "counts", "execution", "exit_code"}
     )
+    if application:
+        expected = {
+            "version",
+            "evidence",
+            "operation",
+            "probe",
+            "expectation",
+            "status",
+            "reason",
+            "counts",
+            "execution",
+            "exit_code",
+        }
     expected.add("tool_version")
     if not isinstance(report, dict) or set(report) != expected:
         raise AuditError("invalid report shape")
-    if report["version"] != "afterstate/v1" or report["evidence"] != "supplied":
+    version = "afterstate/application/v1" if application else "afterstate/v1"
+    if report["version"] != version or report["evidence"] != "supplied":
         raise AuditError("unsupported report version")
     if type(report["exit_code"]) is not int or report["exit_code"] not in range(4):
         raise AuditError("invalid audit outcome")

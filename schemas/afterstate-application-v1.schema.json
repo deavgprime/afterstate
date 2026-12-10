@@ -1,0 +1,455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/deavgprime/afterstate/schemas/afterstate-application-v1.schema.json",
+  "title": "Afterstate application record evidence and reports",
+  "description": "Closed logical-record evidence. The Go evaluator additionally validates binding, fingerprint, status and count consistency.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/contract"
+    },
+    {
+      "$ref": "#/$defs/evidence"
+    },
+    {
+      "$ref": "#/$defs/report"
+    }
+  ],
+  "$defs": {
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "probe",
+        "expectation"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/application/v1"
+        },
+        "operation": {
+          "enum": [
+            "reset",
+            "resume"
+          ]
+        },
+        "probe": {
+          "const": "database_record"
+        },
+        "expectation": {
+          "enum": [
+            "remove",
+            "retain"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "operation": {
+              "const": "reset"
+            },
+            "expectation": {
+              "const": "remove"
+            }
+          }
+        },
+        {
+          "properties": {
+            "operation": {
+              "const": "resume"
+            },
+            "expectation": {
+              "const": "retain"
+            }
+          }
+        }
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "attempt",
+        "contract",
+        "store",
+        "record",
+        "sequence",
+        "phase"
+      ],
+      "properties": {
+        "session": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "attempt": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?!\\n)"
+        },
+        "store": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "phase": {
+          "enum": [
+            "prepared",
+            "transitioned",
+            "observed",
+            "cleaned"
+          ]
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "continuity",
+        "state"
+      ],
+      "properties": {
+        "continuity": {
+          "enum": [
+            "verified",
+            "changed",
+            "unknown",
+            "denied",
+            "unsupported",
+            "error"
+          ]
+        },
+        "state": {
+          "enum": [
+            "matching",
+            "changed",
+            "absent",
+            "replaced",
+            "denied",
+            "unsupported",
+            "error"
+          ]
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "status",
+        "observations"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/binding"
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "error",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "$ref": "#/$defs/observation"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "contract",
+        "store",
+        "record",
+        "prepared",
+        "transition",
+        "observed",
+        "cleanup"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/application/v1"
+        },
+        "contract": {
+          "$ref": "#/$defs/contract"
+        },
+        "store": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$(?!\\n)"
+        },
+        "prepared": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/receipt"
+            },
+            {
+              "properties": {
+                "binding": {
+                  "properties": {
+                    "sequence": {
+                      "const": 1
+                    },
+                    "phase": {
+                      "const": "prepared"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "transition": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/receipt"
+            },
+            {
+              "properties": {
+                "binding": {
+                  "properties": {
+                    "sequence": {
+                      "const": 2
+                    },
+                    "phase": {
+                      "const": "transitioned"
+                    }
+                  }
+                },
+                "observations": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        },
+        "observed": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/receipt"
+            },
+            {
+              "properties": {
+                "binding": {
+                  "properties": {
+                    "sequence": {
+                      "const": 3
+                    },
+                    "phase": {
+                      "const": "observed"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "cleanup": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/receipt"
+            },
+            {
+              "properties": {
+                "binding": {
+                  "properties": {
+                    "sequence": {
+                      "const": 4
+                    },
+                    "phase": {
+                      "const": "cleaned"
+                    }
+                  }
+                },
+                "observations": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pass",
+        "fail",
+        "inconclusive",
+        "unsupported",
+        "error",
+        "not_applicable"
+      ],
+      "properties": {
+        "pass": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "not_applicable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 0
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_version",
+        "version",
+        "evidence",
+        "operation",
+        "probe",
+        "expectation",
+        "status",
+        "reason",
+        "counts",
+        "execution",
+        "exit_code"
+      ],
+      "properties": {
+        "tool_version": {
+          "const": "0.1.0-dev"
+        },
+        "version": {
+          "const": "afterstate/application/v1"
+        },
+        "evidence": {
+          "const": "supplied"
+        },
+        "operation": {
+          "enum": [
+            "reset",
+            "resume"
+          ]
+        },
+        "probe": {
+          "const": "database_record"
+        },
+        "expectation": {
+          "enum": [
+            "remove",
+            "retain"
+          ]
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "unsupported",
+            "error"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "preflight_missing",
+            "probe_unsupported",
+            "preflight_unobservable",
+            "preflight_failed",
+            "execution_failed",
+            "execution_incomplete",
+            "operation_unsupported",
+            "observation_missing",
+            "identity_uncertain",
+            "access_denied",
+            "probe_failed",
+            "owned_record_absent",
+            "owned_record_survives",
+            "owned_marker_retained",
+            "owned_marker_not_retained",
+            "store_identity_uncertain",
+            "store_access_denied",
+            "store_unsupported",
+            "store_probe_failed"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "execution": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "error"
+          ]
+        },
+        "exit_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "operation": {
+              "const": "reset"
+            },
+            "expectation": {
+              "const": "remove"
+            }
+          }
+        },
+        {
+          "properties": {
+            "operation": {
+              "const": "resume"
+            },
+            "expectation": {
+              "const": "retain"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

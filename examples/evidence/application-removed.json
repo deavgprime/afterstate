@@ -1,0 +1,73 @@
+{
+  "version": "afterstate/application/v1",
+  "contract": {
+    "version": "afterstate/application/v1",
+    "operation": "reset",
+    "probe": "database_record",
+    "expectation": "remove"
+  },
+  "store": "cccccccccccccccccccccccccccccccc",
+  "record": "dddddddddddddddddddddddddddddddd",
+  "prepared": {
+    "binding": {
+      "session": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "attempt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "contract": "ab0df4c3d45436016ad10abfe85746dec57fd01e2316b6f1217eaa4c2e5c4391",
+      "store": "cccccccccccccccccccccccccccccccc",
+      "record": "dddddddddddddddddddddddddddddddd",
+      "sequence": 1,
+      "phase": "prepared"
+    },
+    "status": "complete",
+    "observations": [
+      {
+        "continuity": "verified",
+        "state": "matching"
+      }
+    ]
+  },
+  "transition": {
+    "binding": {
+      "session": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "attempt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "contract": "ab0df4c3d45436016ad10abfe85746dec57fd01e2316b6f1217eaa4c2e5c4391",
+      "store": "cccccccccccccccccccccccccccccccc",
+      "record": "dddddddddddddddddddddddddddddddd",
+      "sequence": 2,
+      "phase": "transitioned"
+    },
+    "status": "complete",
+    "observations": []
+  },
+  "observed": {
+    "binding": {
+      "session": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "attempt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "contract": "ab0df4c3d45436016ad10abfe85746dec57fd01e2316b6f1217eaa4c2e5c4391",
+      "store": "cccccccccccccccccccccccccccccccc",
+      "record": "dddddddddddddddddddddddddddddddd",
+      "sequence": 3,
+      "phase": "observed"
+    },
+    "status": "complete",
+    "observations": [
+      {
+        "continuity": "verified",
+        "state": "absent"
+      }
+    ]
+  },
+  "cleanup": {
+    "binding": {
+      "session": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "attempt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "contract": "ab0df4c3d45436016ad10abfe85746dec57fd01e2316b6f1217eaa4c2e5c4391",
+      "store": "cccccccccccccccccccccccccccccccc",
+      "record": "dddddddddddddddddddddddddddddddd",
+      "sequence": 4,
+      "phase": "cleaned"
+    },
+    "status": "complete",
+    "observations": []
+  }
+}
