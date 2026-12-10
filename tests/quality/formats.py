@@ -14,6 +14,24 @@ import jsonschema
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def check_identifier_patterns(node):
+    if isinstance(node, dict):
+        pattern = node.get("pattern", "")
+        if "[0-9a-f]" in pattern:
+            length = 64 if "{64}" in pattern else 32
+            validator = jsonschema.Draft202012Validator(node)
+            if not validator.is_valid("a" * length):
+                raise AssertionError("canonical identifier rejected")
+            for invalid in ("a" * length + "\n", "a" * (length - 1), "\n"):
+                if validator.is_valid(invalid):
+                    raise AssertionError("noncanonical identifier accepted")
+        for value in node.values():
+            check_identifier_patterns(value)
+    elif isinstance(node, list):
+        for value in node:
+            check_identifier_patterns(value)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
@@ -21,6 +39,7 @@ def main():
     binary = args.binary.resolve()
     schema = json.loads((ROOT / "schemas/afterstate-v1.schema.json").read_text())
     jsonschema.Draft202012Validator.check_schema(schema)
+    check_identifier_patterns(schema)
     validator = jsonschema.Draft202012Validator(schema)
     source = json.loads((ROOT / "tests/quality/schema-source.json").read_text())
     with urllib.request.urlopen(source["url"], timeout=30) as response:
@@ -78,6 +97,12 @@ def main():
     evidence["observed"]["observations"][0]["state"] = "matching"
     if client.evaluate(binary, evidence)["exit_code"] != 1:
         raise AssertionError("Python client lost contract failure")
+    evidence["observed"]["observations"] = []
+    if client.evaluate(binary, evidence)["exit_code"] != 3:
+        raise AssertionError("Python client lost incomplete coverage")
+    evidence["cleanup"]["status"] = "error"
+    if client.evaluate(binary, evidence)["exit_code"] != 2:
+        raise AssertionError("Python client lost execution error")
     result = subprocess.run(
         [
             "sh",
@@ -91,7 +116,9 @@ def main():
     )
     if result.returncode:
         raise AssertionError("shell example failed")
-    print("Schemas, JSON, JUnit, official SARIF schema, client examples and privacy checks passed.")
+    print(
+        "Schemas, JSON, JUnit, official SARIF schema, client examples and privacy checks passed."
+    )
 
 
 if __name__ == "__main__":
