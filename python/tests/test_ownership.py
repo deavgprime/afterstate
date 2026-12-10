@@ -43,6 +43,36 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
         self.docker.allocate(self.runtime)
         await self.runtime.bind(1, "a" * 64)
 
+    async def test_finish_requires_final_cleanup(self):
+        self.runtime.intent(1, "creating")
+        self.runtime.intent(1, "unknown")
+        with self.assertRaises(RuntimeFailure):
+            self.runtime.finish()
+        await self.runtime.finalize()
+        self.runtime.finish()
+        self.runtime.close()
+        for _ in range(2):
+            self.assertEqual((await recover(self.path)).status, "error")
+
+    async def test_result_ordinals_require_exact_integer_type(self):
+        from types import SimpleNamespace
+
+        await self.runtime.finalize()
+        self.runtime.finish()
+        for ordinal in (True, 1.0):
+            changed = SimpleNamespace(
+                identity=self.runtime._journal.identity, state=self.runtime.state
+            )
+            changed.state["result"]["entries"][0]["ordinal"] = ordinal
+            with self.assertRaises(RuntimeFailure):
+                validate(changed)
+
+    async def test_finalization_prevents_new_allocation(self):
+        await self.runtime.finalize()
+        with self.assertRaises(RuntimeFailure):
+            self.runtime.intent(1, "creating")
+        self.assertEqual(self.runtime.finish()["status"], "error")
+
     async def test_normal_disposal_and_repeated_recovery(self):
         await self.bind()
         self.runtime.completed(1, succeeded=True)

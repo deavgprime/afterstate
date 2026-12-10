@@ -4,7 +4,7 @@ import copy
 import re
 import uuid
 
-from ._journal import Journal
+from ._journal import Journal, encode
 from ._runtime import (
     ENDPOINT,
     Runtime,
@@ -106,10 +106,15 @@ class Ownership:
         self._plan(ordinal)
         state = self.state
         previous = state["intents"][ordinal - 1]
-        if state["original_status"] != "pending" or (previous, outcome) not in {
-            ("planned", "creating"),
-            ("creating", "unknown"),
-        }:
+        if (
+            state["original_status"] != "pending"
+            or state["cleanup_status"] != "pending"
+            or (previous, outcome)
+            not in {
+                ("planned", "creating"),
+                ("creating", "unknown"),
+            }
+        ):
             raise RuntimeFailure("binding_invalid")
         state["intents"][ordinal - 1] = outcome
         self._journal.update(state)
@@ -125,6 +130,7 @@ class Ownership:
             or value["Id"] != identifier
             or state["intents"][ordinal - 1] != "creating"
             or state["original_status"] != "pending"
+            or state["cleanup_status"] != "pending"
             or any(record["binding"]["container"] == identifier for record in state["attempts"])
         ):
             raise RuntimeFailure("binding_invalid")
@@ -149,6 +155,7 @@ class Ownership:
             or records[0]["callback"] != "unknown"
             or type(succeeded) is not bool
             or state["original_status"] != "pending"
+            or state["cleanup_status"] != "pending"
         ):
             raise RuntimeFailure("binding_invalid")
         records[0]["callback"] = "complete" if succeeded else "error"
@@ -172,7 +179,7 @@ class Ownership:
 
     def finish(self):
         state = self.state
-        if state["original_status"] != "pending":
+        if state["original_status"] != "pending" or state["cleanup_status"] == "pending":
             raise RuntimeFailure("runtime_result_invalid")
         entries = []
         for ordinal, intent in enumerate(state["intents"], 1):
@@ -291,7 +298,10 @@ def validate(journal):
                     self.state = value
 
             expected = Ownership(Memory()).finish()
-            if expected != state["result"] or expected["status"] != state["original_status"]:
+            if (
+                encode(expected) != encode(state["result"])
+                or expected["status"] != state["original_status"]
+            ):
                 raise ValueError
     except (KeyError, TypeError, ValueError, IndexError, RuntimeFailure):
         raise RuntimeFailure("recovery_state_invalid") from None
