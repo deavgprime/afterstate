@@ -51,10 +51,34 @@ jobs:
       - name: Static checks
         run: go vet ./...
 
+  clone:
+    name: Process clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Build controller and pinned CRIU fixture
+        run: |
+          make build
+          docker --host unix:///var/run/docker.sock build -t afterstate-criu:4.3.1 tests/integration/criu
+      - name: Required restored, reseeded and fresh controls
+        run: python3 tests/integration/criu/run.py --binary dist/afterstate > dist/clone-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: process-clone
+          path: dist/clone-report.json
+          retention-days: 7
+
   required:
     name: Required checks
     if: always()
-    needs: [policy, unit]
+    needs: [policy, unit, clone]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -62,6 +86,8 @@ jobs:
         env:
           POLICY: ${{ needs.policy.result }}
           UNIT: ${{ needs.unit.result }}
+          CLONE: ${{ needs.clone.result }}
         run: |
           test "$POLICY" = success
           test "$UNIT" = success
+          test "$CLONE" = success
