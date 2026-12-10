@@ -10,7 +10,7 @@ import shutil
 import stat
 import sys
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from ._journal import Journal, JournalError, decode, encode
@@ -448,6 +448,26 @@ class Runtime:
         )
         self._journal.update(state)
         return attempt
+
+    def confirm_sample(self, attempt, sample_uuid):
+        """Bind framework identity once, after provider-level ownership persistence."""
+        state, record = self._attempt(attempt)
+        if (
+            attempt.sample_uuid != "admission-" + attempt.session
+            or not isinstance(sample_uuid, str)
+            or not 0 < len(sample_uuid) <= 128
+            or sample_uuid.startswith("admission-")
+            or record["guest"] != "bound"
+            or record["callback"] != "unknown"
+            or state["cleanup_status"] != "pending"
+            or state["original_status"] != "pending"
+            or any(item["binding"]["sample_uuid"] == sample_uuid for item in state["attempts"])
+        ):
+            raise RuntimeFailure("binding_invalid")
+        confirmed = replace(attempt, sample_uuid=sample_uuid)
+        record["binding"] = asdict(confirmed)
+        self._journal.update(state)
+        return confirmed
 
     def _attempt(self, attempt):
         if not isinstance(attempt, Attempt):

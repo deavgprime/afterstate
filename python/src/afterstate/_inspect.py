@@ -272,12 +272,17 @@ async def evaluate(
                 connection = await sandbox().connection()
                 if connection.type != "docker" or not connection.container:
                     raise AuditError("sandbox admission failed")
-                record.attempt = await runtime.bind(
-                    record.ordinal,
-                    sample_uuid=state.uuid,
-                    epoch=state.epoch,
-                    container_name=connection.container,
-                )
+                if controller:
+                    record.attempt = runtime.confirm_sample(
+                        controller.records[record.ordinal]["attempt"], state.uuid
+                    )
+                else:
+                    record.attempt = await runtime.bind(
+                        record.ordinal,
+                        sample_uuid=state.uuid,
+                        epoch=state.epoch,
+                        container_name=connection.container,
+                    )
             except BaseException:
                 note("admission_error", record)
                 raise

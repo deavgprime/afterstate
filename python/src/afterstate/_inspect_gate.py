@@ -162,7 +162,15 @@ class GatedDocker(DockerSandboxEnvironment):
             value = await controller.runtime._inspect(connection.container)
             controller.runtime._verify(value, controller.runtime._plan(ordinal))
             identifier = value["Id"]
+            plan = controller.runtime._plan(ordinal)
+            attempt = await controller.runtime.bind(
+                ordinal,
+                sample_uuid="admission-" + plan["token"],
+                epoch=1,
+                container_name=identifier,
+            )
             controller.records[ordinal] = {
+                "attempt": attempt,
                 "permit": permit,
                 "identifier": identifier,
                 "environments": environments,
