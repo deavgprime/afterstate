@@ -30,3 +30,11 @@ Execution and file methods check the current lease. Interactive shell and editor
 Snapshots distinguish verified disposal, confirmed surviving allocations and unknown observations. Disposal outcome counters are committed by the controller rather than inferred by the reader. `afterstate.live.prometheus(snapshot)` produces text exposition with fixed phase and outcome labels. It starts no network listener and includes no sample IDs, environment IDs, paths or task content. Counters describe one run and reset for a new run.
 
 The final verified idle slot is retired as `closed`. A quarantined run stays quarantined after emergency cleanup. Live state never authorizes work, establishes final audit eligibility, or replaces the original framework result.
+
+## Owned recovery
+
+`afterstate.recovery.guidance(work_dir)` returns the failed requirement, a fixed reason and private argument vectors for verification and recovery. Pass these vectors directly to a process API; do not interpolate them into a shell command. Guidance itself is advisory and does not authorize changes.
+
+`python -m afterstate.recovery verify WORK_DIR` independently checks that the run's owned allocations are absent without removing anything or rewriting results. `python -m afterstate.recovery recover WORK_DIR` uses the existing ownership-validated recovery path. Both refuse an active controller and validate the original Docker endpoint and ownership. Neither needs Inspect or the Afterstate binary installed.
+
+Recovery never admits new work into a quarantined run. After successful cleanup, start a new run in a new work directory. The original failed or unknown outcome remains available.
