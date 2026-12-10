@@ -4,4 +4,4 @@ Do not post credentials, raw checkpoint images, private journals or environment 
 
 The project is in initial development. No version has a long-term support commitment. Security updates target the current main branch until a release support policy is published.
 
-The [implementation plan](docs/implementation-plan.md) explains what this diagnostic tool does and does not protect.
+The [threat model and operating boundaries](docs/security.md) explain what this diagnostic tool does and does not protect.

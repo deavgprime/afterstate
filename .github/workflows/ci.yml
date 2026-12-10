@@ -115,10 +115,44 @@ jobs:
           path: dist/docker-report.json
           retention-days: 7
 
+  quality:
+    name: Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install pinned checks
+        env:
+          TOOL_BIN: ${{ runner.temp }}/afterstate-tools
+        run: |
+          sh tests/quality/install-tools.sh
+          echo "$TOOL_BIN" >> "$GITHUB_PATH"
+          python -m pip install -r tests/quality/requirements.txt
+      - name: Language, schema, fuzz and build checks
+        run: make quality
+      - name: Workflow validation
+        run: make workflows
+      - name: Dependency vulnerability scan
+        run: govulncheck ./...
+      - name: Secret scan
+        run: gitleaks git --redact --no-banner .
+      - name: Public files and documentation
+        run: python tests/quality/repository.py
+
   required:
     name: Required checks
     if: always()
-    needs: [policy, unit, clone, docker]
+    needs: [policy, unit, clone, docker, quality]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -128,8 +162,10 @@ jobs:
           UNIT: ${{ needs.unit.result }}
           CLONE: ${{ needs.clone.result }}
           DOCKER: ${{ needs.docker.result }}
+          QUALITY: ${{ needs.quality.result }}
         run: |
           test "$POLICY" = success
           test "$UNIT" = success
           test "$CLONE" = success
           test "$DOCKER" = success
+          test "$QUALITY" = success

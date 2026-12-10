@@ -8,8 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
-    result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT,
-                            capture_output=True, check=True, timeout=15)
+    result = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True, timeout=15
+    )
     forbidden = {"journal.json", "CONTINUITY.md", "AGENTS.md"}
     private_path = re.compile(r"/(?:home|Users)/[A-Za-z0-9_.-]+/")
     email = re.compile(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
