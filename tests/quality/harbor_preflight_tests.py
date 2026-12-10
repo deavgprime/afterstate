@@ -96,6 +96,11 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaises(RuntimeFailure):
             preflight([self.config], IMAGE)
 
+    def test_implicit_task_trajectory_is_rejected(self):
+        (self.root / "trajectory.json").write_text("{}")
+        with self.assertRaises(RuntimeFailure):
+            preflight([self.config], IMAGE)
+
     def test_later_unsupported_task_prevents_whole_run(self):
         bad = self.config.model_copy(deep=True)
         bad.environment.force_build = True

@@ -94,6 +94,11 @@ def preflight(configs, image):
             or resources.mcp_servers
             or resources.skills_dir
             or task_has_any_separate_verifier(definition)
+            or task.paths.trajectory_path.exists()
+            or any(
+                task.paths.step_trajectory_path(step.name).exists()
+                for step in definition.steps or []
+            )
             or any(
                 (task.paths.environment_dir / item).exists()
                 for item in (
