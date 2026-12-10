@@ -2,6 +2,8 @@
 
 The [implementation plan](implementation-plan.md) defines R01-R20, C01-C08, S01-S05, I01-I04 and Q01-Q02. Each case requires an oracle. A nonzero process exit alone does not prove a detector found its intended failure.
 
+The [lab challenge matrix](lab-challenges.md) connects reported infrastructure problems to required live and fault-injection controls, with explicit limits.
+
 | Area | Executable checks |
 | --- | --- |
 | Visible/hidden files, shared memory, queues, unlinked FD and helper service | `tests/integration/docker.py`: no-op, visible-only and all-file controls |

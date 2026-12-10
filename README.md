@@ -69,6 +69,8 @@ Executable adapters are trusted code. Cloud-provider and framework integrations 
 
 See the [delivery plan](docs/delivery-plan.md) for issue scope and review order.
 
+The [lab challenge matrix](docs/lab-challenges.md) maps reported lifecycle problems to required reproductions, expected verdicts and remaining limits.
+
 ## Development
 
 ```sh

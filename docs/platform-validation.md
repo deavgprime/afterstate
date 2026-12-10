@@ -47,4 +47,6 @@ File cleanup uses ordinary `find` commands through the framework, rather than Af
 
 The runner checks exact per-probe outcomes and exit codes. Cleanup is complete only after the framework stops the environment and independent discovery finds no owned containers. Emergency removal of a leaked container keeps the integration result failed. Only the normalized JSON summary is uploaded by CI. Detailed framework diagnostics and operational receipts remain private.
 
+The same required CI job also runs the [lab challenge controls](lab-challenges.md): cancelled resident work, false-success disposal, peer ownership, and 15 verdict cases derived from actual observations.
+
 This verifies the specified local environment API, including its real container lifecycle. It does not measure model performance, run remote inference, certify every Inspect or Harbor task or test hosted providers. The retained-session control is continuity across commands, not a suspend/resume API claim. Recreation is a new environment, not a process snapshot clone. The separate CRIU suite covers actual resident-process restoration.
