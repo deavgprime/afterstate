@@ -62,7 +62,7 @@ func classifyError(err error) audit.State {
 	if errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.ENOTSUP) {
 		return audit.Unavailable
 	}
-	if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.EXDEV) {
+	if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.EXDEV) || errors.Is(err, unix.ESTALE) {
 		return audit.Replaced
 	}
 	return audit.Broken

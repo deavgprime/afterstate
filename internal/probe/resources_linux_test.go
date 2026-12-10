@@ -4,10 +4,12 @@ package probe
 
 import (
 	"bytes"
+	"errors"
 	"github.com/deavgprime/afterstate/audit"
 	"golang.org/x/sys/unix"
 	"os"
 	"testing"
+	"unsafe"
 )
 
 func TestUnlinkedDescriptorIdentity(t *testing.T) {
@@ -45,9 +47,49 @@ func TestUnlinkedDescriptorIdentity(t *testing.T) {
 		t.Fatal("wrong FD identity accepted")
 	}
 	m.Helper.Start = "0"
+	if state := inspectHelper(m, "unlinked_fd"); state != audit.Replaced {
+		t.Fatalf("stale process identity: got %s want replaced", state)
+	}
 	if _, dir, err := pinnedHelper(m.Helper); err == nil {
 		_ = dir.Close()
 		t.Fatal("stale process identity accepted")
+	}
+}
+
+func TestQueueObservationPreservesEmptyMessage(t *testing.T) {
+	id, err := ID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fd, err := mqOpen(id, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NONBLOCK)
+	if errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EACCES) || errors.Is(err, unix.EPERM) {
+		t.Skip("POSIX message queues unavailable in this environment")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = unix.Close(fd)
+		queue, err := unix.BytePtrFromString("afterstate-" + id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := unix.Syscall(unix.SYS_MQ_UNLINK, uintptr(unsafe.Pointer(queue)), 0, 0); err != 0 {
+			t.Errorf("remove owned queue: %v", err)
+		}
+	})
+	if err := mqSend(fd, nil, 17); err != nil {
+		t.Fatal(err)
+	}
+	m := Manifest{Hash: hash(bytes.Repeat([]byte{7}, 32))}
+	for i := 0; i < 2; i++ {
+		if state := inspectQueuePayload(fd, m, mqReceive, mqSend); state != audit.Changed {
+			t.Fatalf("empty message observation: got %s want changed", state)
+		}
+	}
+	n, priority, err := mqReceive(fd, make([]byte, 32))
+	if err != nil || n != 0 || priority != 17 {
+		t.Fatalf("empty message was not preserved: length=%d priority=%d error=%v", n, priority, err)
 	}
 }
 

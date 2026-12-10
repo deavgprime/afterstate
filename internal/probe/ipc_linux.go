@@ -56,10 +56,11 @@ func mqOpen(id string, flags int) (int, error) {
 }
 
 func mqSend(fd int, b []byte, priority uint32) error {
-	if len(b) == 0 {
-		return ErrGuest
+	var data *byte
+	if len(b) != 0 {
+		data = &b[0]
 	}
-	_, _, e := unix.Syscall6(unix.SYS_MQ_TIMEDSEND, uintptr(fd), uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)), uintptr(priority), 0, 0)
+	_, _, e := unix.Syscall6(unix.SYS_MQ_TIMEDSEND, uintptr(fd), uintptr(unsafe.Pointer(data)), uintptr(len(b)), uintptr(priority), 0, 0)
 	if e != 0 {
 		return e
 	}

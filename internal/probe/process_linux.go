@@ -54,7 +54,10 @@ func pinnedHelper(h Helper) (int, *os.File, error) {
 	if err != nil || start != h.Start {
 		_ = dir.Close()
 		_ = unix.Close(fd)
-		return -1, nil, ErrGuest
+		if err != nil {
+			return -1, nil, err
+		}
+		return -1, nil, unix.ESTALE
 	}
 	return fd, dir, nil
 }
