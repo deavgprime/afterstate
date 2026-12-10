@@ -29,9 +29,7 @@ class Fixture:
     def __init__(self, root, image, recover=False):
         self.root = root
         self.image = image
-        self.lock = os.open(
-            root / "session.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
-        )
+        self.lock = os.open(root / "session.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.engine = self.call("info", "--format", "{{.ID}}").stdout.decode().strip()
         if not self.engine:
@@ -63,9 +61,7 @@ class Fixture:
             raise RuntimeError("use a new private work directory")
         self.provenance = {
             "image": json.loads(self.call("image", "inspect", image).stdout)[0]["Id"],
-            "docker": json.loads(
-                self.call("version", "--format", "{{json .Server}}").stdout
-            ),
+            "docker": json.loads(self.call("version", "--format", "{{json .Server}}").stdout),
         }
         self.image = self.provenance["image"]
         self.provenance["capabilities"] = [
@@ -229,9 +225,7 @@ class Fixture:
         if not images:
             raise RuntimeError("checkpoint has no images")
         manifest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in images}
-        digest = hashlib.sha256(
-            json.dumps(manifest, sort_keys=True).encode()
-        ).hexdigest()
+        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
         self.operations.append(
             {
                 "operation": "dump",
@@ -365,9 +359,7 @@ def evidence(group, ready, digest, source):
         continuations.append(
             {
                 "instance": hashlib.sha256(cid.encode()).hexdigest()[:32],
-                "process": hashlib.sha256((cid + ":" + str(pid)).encode()).hexdigest()[
-                    :32
-                ],
+                "process": hashlib.sha256((cid + ":" + str(pid)).encode()).hexdigest()[:32],
                 "snapshot": digest,
                 "warm_state": ready["challenge"],
                 "token": response["token"],
@@ -487,18 +479,14 @@ def main():
         for label in ("restored", "reseeded"):
             handles = [fixture.restore(digest, manifest) for _ in range(4)]
             groups[label] = [
-                (cid, pid, fixture.sample(cid, label == "reseeded"))
-                for cid, pid in handles
+                (cid, pid, fixture.sample(cid, label == "reseeded")) for cid, pid in handles
             ]
         fresh = [fixture.fresh()[0] for _ in range(4)]
         fresh_results = [fixture.sample(cid) for cid in fresh]
         validate_fresh(fresh_results)
         private_write(root / "fresh-results.json", json.dumps(fresh_results).encode())
         seeded = [fixture.sample(cid, seeded_control=True) for cid in fresh]
-        if any(
-            len({r["samples"]["python"][index] for r in seeded}) != 1
-            for index in range(32)
-        ):
+        if any(len({r["samples"]["python"][index] for r in seeded}) != 1 for index in range(32)):
             raise RuntimeError("seeded replay control diverged")
         private_write(root / "seeded-results.json", json.dumps(seeded).encode())
     finally:
@@ -518,9 +506,7 @@ def main():
             )
             report = json.loads(result.stdout)
             expected = (
-                1
-                if source == "openssl" or (source == "python" and label == "restored")
-                else 0
+                1 if source == "openssl" or (source == "python" and label == "restored") else 0
             )
             if result.returncode != expected or report["exit_code"] != expected:
                 raise RuntimeError("clone control produced an unexpected verdict")

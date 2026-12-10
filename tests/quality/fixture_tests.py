@@ -22,8 +22,7 @@ class FixtureTests(unittest.TestCase):
         results = [
             {
                 "samples": {
-                    source: ["a" * 64] * 31
-                    + [hashlib.sha256(str(i).encode()).hexdigest()]
+                    source: ["a" * 64] * 31 + [hashlib.sha256(str(i).encode()).hexdigest()]
                     for source in FIXTURE.SOURCES
                 }
             }
@@ -39,10 +38,7 @@ class FixtureTests(unittest.TestCase):
             FIXTURE.validate_fresh(results)
         for i, result in enumerate(results):
             result["samples"] = {
-                source: [
-                    hashlib.sha256(f"{i}:{index}".encode()).hexdigest()
-                    for index in range(32)
-                ]
+                source: [hashlib.sha256(f"{i}:{index}".encode()).hexdigest() for index in range(32)]
                 for source in FIXTURE.SOURCES
             }
         FIXTURE.validate_fresh(results)
