@@ -150,7 +150,11 @@ jobs:
         run: python tests/quality/repository.py
 
   framework:
-    name: Framework (inspect)
+    name: Framework (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [inspect, harbor]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -165,15 +169,17 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned framework
-        run: python -m pip install -r tests/integration/platforms/requirements-inspect.txt
+        run: python -m pip install -r tests/integration/platforms/requirements-${{ matrix.platform }}.txt
       - name: Build and exercise real framework environments
+        env:
+          PLATFORM: ${{ matrix.platform }}
         run: |
           make build
-          python tests/integration/platforms/inspect_runner.py --binary dist/afterstate --workdir "$RUNNER_TEMP/afterstate-inspect" > dist/inspect-report.json
+          python "tests/integration/platforms/${PLATFORM}_runner.py" --binary dist/afterstate --workdir "$RUNNER_TEMP/afterstate-$PLATFORM" > "dist/$PLATFORM-report.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: framework-inspect
-          path: dist/inspect-report.json
+          name: framework-${{ matrix.platform }}
+          path: dist/${{ matrix.platform }}-report.json
           if-no-files-found: error
           retention-days: 7
 

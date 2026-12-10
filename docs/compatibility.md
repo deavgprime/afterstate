@@ -12,7 +12,7 @@
 | Firecracker or VM snapshots | Unverified | Requires a separate actual VM test |
 | Cloud accounts and providers | Unverified | No live account tests in this project phase |
 | Inspect AI 0.3.297 | Local Docker environment API, Linux amd64 | [Eight required framework controls](platform-validation.md) |
-| Harbor | Interface mapping only | No framework compatibility certification |
+| Harbor 0.28.0 | Local Docker environment API, Linux amd64 | [Eight framework controls and ownership regression](platform-validation.md) |
 
 Inspect's exec/read/write methods and Harbor's environment interface can transport the guest binary and its private receipts. An integration also needs lifecycle completion, ownership, cancellation and recovery. These requirements are not supplied by an exec wrapper alone. Output truncation must fail parsing rather than silently remove evidence.
 
