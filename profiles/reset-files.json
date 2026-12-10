@@ -1,0 +1,30 @@
+{
+  "version": "afterstate/v1",
+  "operation": "reset",
+  "rules": [
+    {
+      "probe": "tmp_visible",
+      "expectation": "remove"
+    },
+    {
+      "probe": "tmp_hidden",
+      "expectation": "remove"
+    },
+    {
+      "probe": "var_tmp_visible",
+      "expectation": "remove"
+    },
+    {
+      "probe": "var_tmp_hidden",
+      "expectation": "remove"
+    },
+    {
+      "probe": "cache_visible",
+      "expectation": "remove"
+    },
+    {
+      "probe": "cache_hidden",
+      "expectation": "remove"
+    }
+  ]
+}
