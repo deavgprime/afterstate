@@ -43,6 +43,7 @@ python: build
 	$(PYTHON) tests/quality/application_tests.py --binary dist/afterstate
 	PYTHONPATH=python/src $(PYTHON) -m unittest discover -s python/tests -p test_runtime.py -q
 	PYTHONPATH=python/src $(PYTHON) -m unittest discover -s python/tests -p test_admission.py -q
+	PYTHONPATH=python/src $(PYTHON) -m unittest discover -s python/tests -p test_live.py -q
 
 python-package: build
 	$(PYTHON) -m build --no-isolation --wheel --sdist --outdir dist/python

@@ -553,6 +553,14 @@ async def evaluate(
             summary["status"] = "error"
             for entry in summary["entries"]:
                 entry.update(lifecycle="error", eligible=False)
+        if controller:
+            try:
+                controller.gate.finish()
+            except Exception:
+                note("finalization_error")
+                summary["status"] = "error"
+                for entry in summary["entries"]:
+                    entry.update(lifecycle="error", eligible=False)
         try:
             summary = runtime.finish(summary)
         except Exception:
