@@ -36,6 +36,7 @@ python:
 	ruff format --check examples tests
 	$(PYTHON) tests/quality/fixture_tests.py
 	$(PYTHON) tests/quality/integration_tests.py
+	$(PYTHON) tests/quality/release_tests.py
 
 integration: build
 	$(PYTHON) tests/integration/docker.py --binary dist/afterstate
