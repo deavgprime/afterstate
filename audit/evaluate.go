@@ -35,15 +35,29 @@ func Evaluate(e Evidence) (Report, error) {
 	if err := e.Validate(); err != nil {
 		return Report{}, err
 	}
-	r := Report{Version: Version, ToolVersion: ToolVersion, Evidence: "supplied", Operation: e.Contract.Operation, Execution: "complete", Findings: []Finding{}}
+	r := evaluateBoundaryFindings(e.Contract, e.Prepared, e.Transition, e.Observed)
+	switch {
+	case e.Cleanup.Status != "complete" || r.Counts.Error > 0:
+		r.Execution, r.ExitCode = "error", 2
+	case r.Counts.Inconclusive+r.Counts.Unsupported > 0:
+		r.Execution, r.ExitCode = "incomplete", 3
+	case r.Counts.Fail > 0:
+		r.ExitCode = 1
+	}
+	return r, nil
+}
+
+// evaluateBoundaryFindings is shared by intermediate and final evaluation.
+func evaluateBoundaryFindings(contract Contract, prepared, transition, observed Receipt) Report {
+	r := Report{Version: Version, ToolVersion: ToolVersion, Evidence: "supplied", Operation: contract.Operation, Execution: "complete", Findings: []Finding{}}
 	before, after := map[Probe]State{}, map[Probe]State{}
-	for _, o := range e.Prepared.Observations {
+	for _, o := range prepared.Observations {
 		before[o.Probe] = o.State
 	}
-	for _, o := range e.Observed.Observations {
+	for _, o := range observed.Observations {
 		after[o.Probe] = o.State
 	}
-	for _, rule := range e.Contract.Rules {
+	for _, rule := range contract.Rules {
 		status, reason := classify(rule.Expectation, after[rule.Probe])
 		if before[rule.Probe] != Matching && status != Error {
 			status, reason = Inconclusive, "preflight_missing"
@@ -56,7 +70,7 @@ func Evaluate(e Evidence) (Report, error) {
 				status, reason = Error, "preflight_failed"
 			}
 		}
-		for _, receipt := range []Receipt{e.Prepared, e.Transition, e.Observed} {
+		for _, receipt := range []Receipt{prepared, transition, observed} {
 			if receipt.Status == "error" {
 				status, reason = Error, "execution_failed"
 				break
@@ -95,15 +109,7 @@ func Evaluate(e Evidence) (Report, error) {
 			r.Counts.NotApplicable++
 		}
 	}
-	switch {
-	case e.Cleanup.Status != "complete" || r.Counts.Error > 0:
-		r.Execution, r.ExitCode = "error", 2
-	case r.Counts.Inconclusive+r.Counts.Unsupported > 0:
-		r.Execution, r.ExitCode = "incomplete", 3
-	case r.Counts.Fail > 0:
-		r.ExitCode = 1
-	}
-	return r, nil
+	return r
 }
 
 func classify(expectation Expectation, state State) (Status, string) {

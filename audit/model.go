@@ -143,22 +143,26 @@ func identifier(s string) bool {
 }
 
 func (e Evidence) Validate() error {
-	fingerprint, err := e.Contract.Fingerprint()
-	if err != nil || e.Version != Version || !identifier(e.Source) || !identifier(e.Destination) {
+	return validateLifecycle(e.Version, e.Contract, e.Source, e.Destination, []Receipt{e.Prepared, e.Transition, e.Observed, e.Cleanup})
+}
+
+func validateLifecycle(version string, contract Contract, source, destination string, receipts []Receipt) error {
+	fingerprint, err := contract.Fingerprint()
+	if err != nil || version != Version || !identifier(source) || !identifier(destination) {
 		return ErrInvalid
 	}
-	if (e.Contract.Operation == Recreate) != (e.Source != e.Destination) {
+	if (contract.Operation == Recreate) != (source != destination) {
 		return ErrInvalid
 	}
-	root := e.Prepared.Binding
+	root := receipts[0].Binding
 	if !identifier(root.Session) || !identifier(root.Attempt) {
 		return ErrInvalid
 	}
-	for i, receipt := range []Receipt{e.Prepared, e.Transition, e.Observed, e.Cleanup} {
+	for i, receipt := range receipts {
 		b := receipt.Binding
-		generation := e.Destination
+		generation := destination
 		if i == 0 {
-			generation = e.Source
+			generation = source
 		}
 		if b.Session != root.Session || b.Attempt != root.Attempt || b.Contract != fingerprint || b.Generation != generation || b.Sequence != i+1 || b.Phase != []string{"prepared", "transitioned", "observed", "cleaned"}[i] {
 			return ErrInvalid
