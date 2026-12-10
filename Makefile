@@ -2,7 +2,7 @@ GO ?= go
 PYTHON ?= python3
 GOLANGCI ?= golangci-lint
 
-.PHONY: build fmt vet lint test coverage fuzz schemas python integration clone quality tidy workflows cross-build reproducible platform-inspect platform-harbor
+.PHONY: build fmt vet lint test coverage fuzz schemas python python-package integration clone quality tidy workflows cross-build reproducible platform-inspect platform-harbor
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -o dist/afterstate ./cmd/afterstate
@@ -32,8 +32,8 @@ schemas: build
 	$(PYTHON) tests/quality/formats.py --binary dist/afterstate
 
 python: build
-	ruff check examples tests
-	ruff format --check examples tests
+	ruff check examples tests python
+	ruff format --check examples tests python
 	$(PYTHON) tests/quality/fixture_tests.py
 	$(PYTHON) tests/quality/integration_tests.py
 	$(PYTHON) tests/quality/release_tests.py
@@ -41,6 +41,10 @@ python: build
 	$(PYTHON) tests/quality/inspect_workflow_tests.py
 	$(PYTHON) tests/quality/harbor_workflow_tests.py
 	$(PYTHON) tests/quality/application_tests.py --binary dist/afterstate
+
+python-package: build
+	$(PYTHON) -m build --no-isolation --wheel --sdist --outdir dist/python
+	$(PYTHON) tests/quality/python_package_tests.py --binary dist/afterstate --wheel dist/python/afterstate-0.1.0.dev0-py3-none-any.whl --sdist dist/python/afterstate-0.1.0.dev0.tar.gz --evidence examples/evidence/reset-clean.json
 
 platform-inspect: build
 	$(PYTHON) tests/integration/platforms/inspect_runner.py --binary dist/afterstate
@@ -70,7 +74,7 @@ cross-build:
 reproducible:
 	$(PYTHON) tests/quality/builds.py --go $(GO) --reproducible
 
-quality: publication fmt vet lint test coverage tidy python schemas fuzz cross-build reproducible
+quality: publication fmt vet lint test coverage tidy python python-package schemas fuzz cross-build reproducible
 
 publication:
 	$(PYTHON) tests/quality/publication.py

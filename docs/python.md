@@ -1,0 +1,59 @@
+# Python client
+
+The Python package evaluates supplied OS lifecycle evidence through a separately installed Afterstate executable. It validates the report contract and returns all four outcomes as data: pass (0), contract violation (1), execution error (2), or incomplete coverage (3). The Go core interprets evidence. This client does not collect evidence or authenticate its origin.
+
+The supported path is Linux with Python 3.11 or 3.12 and core version `0.1.0-dev`. The base package uses only the Python standard library. Framework integrations, clone evidence and application evidence are outside this package's current supported interface. Existing direct-file examples remain separate compatibility fixtures.
+
+## Build and install
+
+From the repository checkout, build the executable and Python artifacts:
+
+```sh
+make build
+python3 -m venv dist/build-venv
+dist/build-venv/bin/python -m pip install build==1.6.1 hatchling==1.33.0
+dist/build-venv/bin/python -m build --no-isolation --wheel --sdist --outdir dist/python
+```
+
+Install the wheel into an ordinary consumer environment:
+
+```sh
+afterstate_checkout=$(pwd)
+consumer_dir=$(mktemp -d)
+python3 -m venv "$consumer_dir/venv"
+"$consumer_dir/venv/bin/python" -m pip install "$afterstate_checkout/dist/python/afterstate-0.1.0.dev0-py3-none-any.whl"
+```
+
+These instructions use local artifacts. They do not require or imply a package-index publication. The wheel contains no Go binary, test fixture or framework dependency.
+
+## Evaluate evidence
+
+```python
+import json
+from pathlib import Path
+from afterstate import AuditError, Client
+
+client = Client("/absolute/path/to/afterstate", timeout=15)
+evidence = json.loads(Path("evidence.json").read_text())
+try:
+    report = client.evaluate(evidence)
+except AuditError as error:
+    print(error)  # Fixed diagnostic without evidence or subprocess stderr.
+else:
+    print(report["exit_code"])
+```
+
+Construction requires an absolute path to an executable regular file and checks its version. The client resolves the path once, never downloads a binary and never searches `PATH`. Keep the executable and its directory trusted and unchanged throughout use. Each report is checked for supported versions, exact fields, enum values, unique findings, count totals, status/reason consistency and agreement with the process exit code. A valid execution-error report can still contain passing findings when cleanup failed.
+
+For an existing event loop, use the asynchronous interface:
+
+```python
+client = await Client.create_async("/absolute/path/to/afterstate", timeout=15)
+report = await client.evaluate_async(evidence)
+```
+
+The synchronous constructor and `evaluate` reject calls inside an active event loop. Exceptions and cancellation stop and reap the direct child before returning. This transport assumes the trusted executable does not spawn descendants that retain its pipes; it is not a general process-tree supervisor.
+
+Each subprocess invocation has a configurable timeout greater than zero and at most 120 seconds. Input and stdout are capped at 1 MiB each, and stderr at 64 KiB. stdout and stderr are drained concurrently; limits apply while reading. Malformed, oversized or incompatible output raises `AuditError` with a fixed message. Valid reports with exit codes 1, 2 and 3 do not raise. Inspect the outcome before using a report to admit work.
+
+Evidence and local file paths are private caller data. Exceptions omit them, and successful reports use the core's closed vocabulary. Store original evidence and operational logs separately from public results.
