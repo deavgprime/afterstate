@@ -18,14 +18,20 @@ HERE = Path(__file__).resolve().parent
 ENDPOINT = "unix:///var/run/docker.sock"
 CANCELLED = False
 CLEANING = False
-SOURCES = {"python": "python_random", "openssl": "openssl_random", "kernel": "kernel_random"}
+SOURCES = {
+    "python": "python_random",
+    "openssl": "openssl_random",
+    "kernel": "kernel_random",
+}
 
 
 class Fixture:
     def __init__(self, root, image, recover=False):
         self.root = root
         self.image = image
-        self.lock = os.open(root / "session.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        self.lock = os.open(
+            root / "session.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+        )
         fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.engine = self.call("info", "--format", "{{.ID}}").stdout.decode().strip()
         if not self.engine:
@@ -57,7 +63,9 @@ class Fixture:
             raise RuntimeError("use a new private work directory")
         self.provenance = {
             "image": json.loads(self.call("image", "inspect", image).stdout)[0]["Id"],
-            "docker": json.loads(self.call("version", "--format", "{{json .Server}}").stdout),
+            "docker": json.loads(
+                self.call("version", "--format", "{{json .Server}}").stdout
+            ),
         }
         self.image = self.provenance["image"]
         self.provenance["capabilities"] = [
@@ -66,7 +74,10 @@ class Fixture:
             "SYS_ADMIN",
             "NET_ADMIN",
         ]
-        self.provenance["security_options"] = ["seccomp=unconfined", "apparmor=unconfined"]
+        self.provenance["security_options"] = [
+            "seccomp=unconfined",
+            "apparmor=unconfined",
+        ]
         self.token = uuid.uuid4().hex
         self.containers = []
         self.operations = []
@@ -90,7 +101,8 @@ class Fixture:
 
     def call(self, *args, required=True):
         remaining = min(
-            90, getattr(self, "cleanup_deadline", time.monotonic() + 90) - time.monotonic()
+            90,
+            getattr(self, "cleanup_deadline", time.monotonic() + 90) - time.monotonic(),
         )
         if remaining <= 0:
             raise RuntimeError("cleanup deadline exceeded")
@@ -172,7 +184,11 @@ class Fixture:
         self.call("cp", str(HERE / "worker.py"), cid + ":/work/worker.py")
         # Reserve a sufficiently high source PID to avoid the restore utility's PID.
         self.call(
-            "exec", cid, "sh", "-c", 'i=0; while [ "$i" -lt 40 ]; do /bin/true; i=$((i+1)); done'
+            "exec",
+            cid,
+            "sh",
+            "-c",
+            'i=0; while [ "$i" -lt 40 ]; do /bin/true; i=$((i+1)); done',
         )
         self.call(
             "exec",
@@ -213,7 +229,9 @@ class Fixture:
         if not images:
             raise RuntimeError("checkpoint has no images")
         manifest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in images}
-        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+        digest = hashlib.sha256(
+            json.dumps(manifest, sort_keys=True).encode()
+        ).hexdigest()
         self.operations.append(
             {
                 "operation": "dump",
@@ -313,13 +331,20 @@ class Fixture:
         )
         for cid in result.stdout.decode().split():
             receipt = self.call(
-                "inspect", "--format", '{{index .Config.Labels "io.afterstate.clone"}}', cid
+                "inspect",
+                "--format",
+                '{{index .Config.Labels "io.afterstate.clone"}}',
+                cid,
             )
             if receipt.stdout.decode().strip() != self.token:
                 raise RuntimeError("cleanup ownership mismatch")
             self.call("rm", "-f", cid)
         result = self.call(
-            "container", "ls", "-aq", "--filter", "label=io.afterstate.clone=" + self.token
+            "container",
+            "ls",
+            "-aq",
+            "--filter",
+            "label=io.afterstate.clone=" + self.token,
         )
         if result.stdout.strip():
             raise RuntimeError("cleanup incomplete")
@@ -340,7 +365,9 @@ def evidence(group, ready, digest, source):
         continuations.append(
             {
                 "instance": hashlib.sha256(cid.encode()).hexdigest()[:32],
-                "process": hashlib.sha256((cid + ":" + str(pid)).encode()).hexdigest()[:32],
+                "process": hashlib.sha256((cid + ":" + str(pid)).encode()).hexdigest()[
+                    :32
+                ],
                 "snapshot": digest,
                 "warm_state": ready["challenge"],
                 "token": response["token"],
@@ -460,14 +487,18 @@ def main():
         for label in ("restored", "reseeded"):
             handles = [fixture.restore(digest, manifest) for _ in range(4)]
             groups[label] = [
-                (cid, pid, fixture.sample(cid, label == "reseeded")) for cid, pid in handles
+                (cid, pid, fixture.sample(cid, label == "reseeded"))
+                for cid, pid in handles
             ]
         fresh = [fixture.fresh()[0] for _ in range(4)]
         fresh_results = [fixture.sample(cid) for cid in fresh]
         validate_fresh(fresh_results)
         private_write(root / "fresh-results.json", json.dumps(fresh_results).encode())
         seeded = [fixture.sample(cid, seeded_control=True) for cid in fresh]
-        if any(len({r["samples"]["python"][index] for r in seeded}) != 1 for index in range(32)):
+        if any(
+            len({r["samples"]["python"][index] for r in seeded}) != 1
+            for index in range(32)
+        ):
             raise RuntimeError("seeded replay control diverged")
         private_write(root / "seeded-results.json", json.dumps(seeded).encode())
     finally:
@@ -487,7 +518,9 @@ def main():
             )
             report = json.loads(result.stdout)
             expected = (
-                1 if source == "openssl" or (source == "python" and label == "restored") else 0
+                1
+                if source == "openssl" or (source == "python" and label == "restored")
+                else 0
             )
             if result.returncode != expected or report["exit_code"] != expected:
                 raise RuntimeError("clone control produced an unexpected verdict")
@@ -511,6 +544,14 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, interrupted)
     try:
         main()
-    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
+    except (
+        RuntimeError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+        subprocess.TimeoutExpired,
+    ):
         print(json.dumps({"suite": "criu-process", "status": "unavailable_or_error"}))
         sys.exit(3)

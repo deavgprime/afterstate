@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,8 @@ class FixtureTests(unittest.TestCase):
         results = [
             {
                 "samples": {
-                    source: ["a" * 64] * 31 + [hashlib.sha256(str(i).encode()).hexdigest()]
+                    source: ["a" * 64] * 31
+                    + [hashlib.sha256(str(i).encode()).hexdigest()]
                     for source in FIXTURE.SOURCES
                 }
             }
@@ -37,7 +39,10 @@ class FixtureTests(unittest.TestCase):
             FIXTURE.validate_fresh(results)
         for i, result in enumerate(results):
             result["samples"] = {
-                source: [hashlib.sha256(f"{i}:{index}".encode()).hexdigest() for index in range(32)]
+                source: [
+                    hashlib.sha256(f"{i}:{index}".encode()).hexdigest()
+                    for index in range(32)
+                ]
                 for source in FIXTURE.SOURCES
             }
         FIXTURE.validate_fresh(results)
@@ -83,6 +88,44 @@ except (InterruptedError, RuntimeError):
                 )
                 self.assertEqual(result.returncode, 3)
                 self.assertTrue((Path(directory) / "cleaned").exists())
+
+    def test_malformed_recovery_journal_is_sanitized(self):
+        for journal in ({"private": "confidential-value"}, {"token": 7}, []):
+            with (
+                self.subTest(journal=journal),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                binary_dir = root / "bin"
+                binary_dir.mkdir()
+                docker = binary_dir / "docker"
+                docker.write_text("#!/bin/sh\nprintf synthetic-engine\n")
+                docker.chmod(0o700)
+                work = root / "private"
+                work.mkdir(mode=0o700)
+                (work / "journal.json").write_text(json.dumps(journal))
+                env = os.environ.copy()
+                env["PATH"] = str(binary_dir) + os.pathsep + env["PATH"]
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(MODULE_PATH),
+                        "--recover",
+                        "--workdir",
+                        str(work),
+                    ],
+                    env=env,
+                    capture_output=True,
+                    timeout=10,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 3)
+                self.assertEqual(
+                    json.loads(result.stdout),
+                    {"suite": "criu-process", "status": "unavailable_or_error"},
+                )
+                self.assertEqual(result.stderr, b"")
+                self.assertNotIn(b"confidential-value", result.stdout)
 
     def test_private_receipt_replaces_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
