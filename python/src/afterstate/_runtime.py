@@ -886,12 +886,21 @@ def _validate_recovery(journal):
         raise RuntimeFailure("recovery_state_invalid") from None
 
 
+def _recovery_runtime(journal):
+    if "kind" in journal.identity:
+        from ._ownership import Ownership, validate
+
+        validate(journal)
+        return Ownership(journal)
+    _validate_recovery(journal)
+    return Runtime(journal)
+
+
 async def recover(work_dir):
     """Recover only journal-owned allocations, without a binary or Inspect import."""
     journal = Journal.open(work_dir)
     try:
-        _validate_recovery(journal)
-        runtime = Runtime(journal)
+        runtime = _recovery_runtime(journal)
         try:
             return await _bounded_finalizer(lambda: runtime._cleanup(True))
         except RuntimeFailure:

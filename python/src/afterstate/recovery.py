@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ._journal import Journal, JournalError
-from ._runtime import Runtime, RuntimeFailure, _validate_recovery, recover
+from ._runtime import RuntimeFailure, _recovery_runtime, recover
 from .live import snapshot
 
 
@@ -41,13 +41,14 @@ async def verify(work_dir):
     """
     journal = Journal.open(work_dir)
     try:
-        _validate_recovery(journal)
-        runtime = Runtime(journal)
+        runtime = _recovery_runtime(journal)
         await runtime.recheck()
         survivors = await runtime._survivors()
         return {
             "version": "afterstate/disposal-verification/v1",
-            "decision": "failed" if survivors else "verified",
+            "decision": "unknown"
+            if getattr(runtime, "uncertain", False)
+            else ("failed" if survivors else "verified"),
             "remaining": len(survivors),
         }
     finally:
@@ -67,7 +68,9 @@ def main(argv=None):
         else:
             result = asdict(asyncio.run(recover(args.work_dir)))
         print(json.dumps(result, sort_keys=True))
-        return int(result.get("decision") == "failed" or result.get("status") == "error")
+        return int(
+            result.get("decision") in {"failed", "unknown"} or result.get("status") == "error"
+        )
     except (JournalError, RuntimeFailure, OSError, ValueError):
         print("owned recovery or verification unavailable", file=sys.stderr)
         return 2
