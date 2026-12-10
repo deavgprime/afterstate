@@ -61,6 +61,28 @@ func TestTruthTable(t *testing.T) {
 	}
 }
 
+func TestObservationErrorSurvivesInvalidPreflight(t *testing.T) {
+	for _, before := range []State{Changed, Absent, Replaced, Denied, Unavailable, Broken, ""} {
+		t.Run(string(before), func(t *testing.T) {
+			e := fixture(t, Remove, Broken)
+			e.Prepared.Observations = []Observation{}
+			if before != "" {
+				e.Prepared.Observations = append(e.Prepared.Observations, Observation{"tmp_visible", before})
+			}
+			r, err := Evaluate(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Execution != "error" || r.ExitCode != 2 || r.Counts.Error != 1 || r.Findings[0].Reason != "probe_failed" {
+				t.Fatalf("observation error lost after preflight failure: %+v", r)
+			}
+			if err := r.Validate(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestInvalidEvidence(t *testing.T) {
 	cases := map[string]func(*Evidence){
 		"empty rules":      func(e *Evidence) { e.Contract.Rules = nil },

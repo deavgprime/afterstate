@@ -45,7 +45,7 @@ func Evaluate(e Evidence) (Report, error) {
 	}
 	for _, rule := range e.Contract.Rules {
 		status, reason := classify(rule.Expectation, after[rule.Probe])
-		if before[rule.Probe] != Matching {
+		if before[rule.Probe] != Matching && status != Error {
 			status, reason = Inconclusive, "preflight_missing"
 			switch before[rule.Probe] {
 			case Unavailable:
