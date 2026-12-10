@@ -44,6 +44,10 @@ func Prepare(id string) (Manifest, error) {
 	if err != nil {
 		return m, ErrGuest
 	}
+	m.NetNS, err = os.Readlink("/proc/self/ns/net")
+	if err != nil {
+		return m, ErrGuest
+	}
 	if err := os.MkdirAll("/root/.cache", 0700); err != nil {
 		return m, ErrGuest
 	}
@@ -153,6 +157,7 @@ func Inspect(m Manifest, recreated bool) []audit.Observation {
 	result := []audit.Observation{}
 	ipc, ipcErr := os.Readlink("/proc/self/ns/ipc")
 	pidns, pidErr := os.Readlink("/proc/self/ns/pid")
+	netns, netErr := os.Readlink("/proc/self/ns/net")
 	for _, r := range m.Resources {
 		state := r.State
 		if state == audit.Matching {
@@ -170,9 +175,27 @@ func Inspect(m Manifest, recreated bool) []audit.Observation {
 					state = inspectShm(m)
 				}
 			case "posix_mqueue":
-				state = inspectQueue(m, r)
+				if ipcErr != nil {
+					state = audit.Broken
+				} else if ipc != m.IPC {
+					state = audit.Replaced
+					if recreated {
+						state = audit.Absent
+					}
+				} else {
+					state = inspectQueue(m, r)
+				}
 			case "helper_socket":
-				state = inspectHelper(m, r.Probe)
+				if netErr != nil {
+					state = audit.Broken
+				} else if netns != m.NetNS {
+					state = audit.Replaced
+					if recreated {
+						state = audit.Absent
+					}
+				} else {
+					state = inspectHelper(m, r.Probe)
+				}
 			case "unlinked_fd":
 				if pidErr != nil {
 					state = audit.Broken
@@ -220,7 +243,7 @@ func launchHelper(id string, marker []byte) (Helper, error) {
 		return Helper{}, err
 	}
 	for range 100 {
-		b, err := os.ReadFile("/afterstate/helper.json")
+		b, err := safefile.ReadRegular("/afterstate", "helper.json", 4096)
 		if err == nil {
 			var h Helper
 			if json.Unmarshal(b, &h) == nil && h.PID > 1 {

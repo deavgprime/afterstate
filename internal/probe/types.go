@@ -37,6 +37,7 @@ type Manifest struct {
 	Resources   []Resource `json:"resources"`
 	IPC         string     `json:"ipc"`
 	PIDNS       string     `json:"pidns"`
+	NetNS       string     `json:"netns"`
 	Shmid       int        `json:"shmid"`
 	ShmCreated  int        `json:"shm_created"`
 	ShmSequence int        `json:"shm_sequence"`
