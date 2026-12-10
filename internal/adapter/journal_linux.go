@@ -9,7 +9,6 @@ import (
 	"github.com/deavgprime/afterstate/audit"
 	"github.com/deavgprime/afterstate/internal/safefile"
 	"golang.org/x/sys/unix"
-	"io"
 	"os"
 	"path/filepath"
 )
@@ -70,13 +69,11 @@ func (s *Store) Write(j Journal) error {
 }
 func (s *Store) Read() (Journal, error) {
 	var j Journal
-	f, err := safefile.Open(s.root, "journal.json", unix.O_RDONLY, 0)
+	b, err := safefile.ReadRegular(s.root, "journal.json", 65536)
 	if err != nil {
 		return j, err
 	}
-	defer func() { _ = f.Close() }()
-	b, err := io.ReadAll(io.LimitReader(f, 65537))
-	if err != nil || len(b) > 65536 || audit.DecodeStrict(bytes.NewReader(b), &j) != nil {
+	if audit.DecodeStrict(bytes.NewReader(b), &j) != nil {
 		return j, ErrJournal
 	}
 	if len(j.Token) != 32 || j.Version != "afterstate/journal/v1" || len(j.Engine) == 0 || len(j.Containers) > 16 || len(j.Volumes) > 4 {

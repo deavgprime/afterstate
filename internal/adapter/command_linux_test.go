@@ -4,6 +4,7 @@ package adapter
 
 import (
 	"context"
+	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"strings"
@@ -85,5 +86,33 @@ func TestJournal(t *testing.T) {
 	}
 	if _, err := OpenStore("relative"); err == nil {
 		t.Fatal("relative store accepted")
+	}
+}
+
+func TestJournalRejectsOpenFIFO(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "private")
+	store, err := OpenStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	path := filepath.Join(root, "journal.json")
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fd, err := unix.Open(path, unix.O_RDWR|unix.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = unix.Close(fd) }()
+	done := make(chan error, 1)
+	go func() { _, err := store.Read(); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("FIFO journal accepted")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("journal read blocked on FIFO")
 	}
 }
