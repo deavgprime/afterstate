@@ -1,17 +1,64 @@
 GO ?= go
-.PHONY: test vet fmt quality tidy publication
-publication:
-	python3 tests/quality/publication.py
-fmt:
-	test -z "$$(gofmt -l $$(git ls-files '*.go'))"
-vet:
-	$(GO) vet ./...
-test:
-	$(GO) test -race -shuffle=on ./...
-tidy:
-	$(GO) mod tidy -diff
-	$(GO) mod verify
-quality: publication fmt vet test tidy
+PYTHON ?= python3
+GOLANGCI ?= golangci-lint
+
+.PHONY: build fmt vet lint test coverage fuzz schemas python integration clone quality tidy workflows cross-build reproducible
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -o dist/afterstate ./cmd/afterstate
+
+fmt:
+	test -z "$$(gofmt -l audit cmd internal)"
+
+vet:
+	$(GO) vet ./...
+
+lint:
+	$(GOLANGCI) run ./...
+
+test:
+	$(GO) test -race -shuffle=on ./...
+
+coverage:
+	mkdir -p dist
+	$(GO) test -coverprofile=dist/coverage.out ./audit
+	$(GO) tool cover -func=dist/coverage.out | awk '/^total:/ { if (($$3 + 0) < 85) exit 1; found=1 } END { if (!found) exit 1 }'
+
+fuzz:
+	$(GO) test ./audit -run='^$$' -fuzz='^FuzzDecodeEvidence$$' -fuzztime=10s -parallel=2
+	$(GO) test ./audit -run='^$$' -fuzz='^FuzzCloneEvidence$$' -fuzztime=10s -parallel=2
+
+schemas: build
+	$(PYTHON) tests/quality/formats.py --binary dist/afterstate
+
+python:
+	ruff check examples tests
+	ruff format --check examples tests
+	$(PYTHON) tests/quality/fixture_tests.py
+
+integration: build
+	$(PYTHON) tests/integration/docker.py --binary dist/afterstate
+
+clone: build
+	docker --host unix:///var/run/docker.sock build -t afterstate-criu:4.3.1 tests/integration/criu
+	$(PYTHON) tests/integration/criu/run.py --binary dist/afterstate
+	$(PYTHON) tests/integration/criu/cancellation.py --binary dist/afterstate
+
+tidy:
+	$(GO) mod tidy -diff
+	$(GO) mod verify
+
+workflows:
+	actionlint .github/workflows/*.yml
+	zizmor --offline .github/workflows
+
+cross-build:
+	$(PYTHON) tests/quality/builds.py --go $(GO) --cross
+
+reproducible:
+	$(PYTHON) tests/quality/builds.py --go $(GO) --reproducible
+
+quality: publication fmt vet lint test coverage tidy python schemas fuzz cross-build reproducible
+
+publication:
+	$(PYTHON) tests/quality/publication.py
