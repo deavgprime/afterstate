@@ -156,7 +156,7 @@ jobs:
       matrix:
         platform: [inspect, harbor]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,12 +180,16 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
         run: python tests/integration/platforms/challenges.py --platform "$PLATFORM" --binary dist/afterstate --workdir "$RUNNER_TEMP/afterstate-$PLATFORM-challenges" > "dist/$PLATFORM-challenges.json"
+      - name: Exercise complete Inspect evaluations
+        if: matrix.platform == 'inspect'
+        run: python tests/integration/platforms/inspect_workflow.py --binary dist/afterstate --workdir "$RUNNER_TEMP/afterstate-inspect-workflow" > dist/inspect-workflow.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: framework-${{ matrix.platform }}
           path: |
             dist/${{ matrix.platform }}-report.json
             dist/${{ matrix.platform }}-challenges.json
+            dist/${{ matrix.platform }}-workflow.json
           if-no-files-found: error
           retention-days: 7
 

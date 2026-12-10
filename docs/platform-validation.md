@@ -50,3 +50,20 @@ The runner checks exact per-probe outcomes and exit codes. Cleanup is complete o
 The same required CI job also runs the [lab challenge controls](lab-challenges.md): cancelled resident work, false-success disposal, peer ownership, and 15 verdict cases derived from actual observations.
 
 This verifies the specified local environment API, including its real container lifecycle. It does not measure model performance, run remote inference, certify every Inspect or Harbor task or test hosted providers. The retained-session control is continuity across commands, not a suspend/resume API claim. Recreation is a new environment, not a process snapshot clone. The separate CRIU suite covers actual resident-process restoration.
+
+## Complete Inspect evaluations
+
+The separate workflow runner executes actual Inspect `Task` evaluations, local solvers and scorers with the pinned framework. It does not call a model. Run it with the same environment and compiled binary:
+
+```sh
+python tests/integration/platforms/inspect_workflow.py \
+  --binary dist/afterstate --workdir /tmp/afterstate-inspect-workflow
+```
+
+The required samples exercise retained state, sequential sample recreation under a six-file contract, file-only reset, an ineffective broad reset, a real command timeout, denied observation, setup failure, cleanup callback failure and an allocation deliberately retained by configuration. Independent discovery detects that retained allocation, removes it and preserves the failed disposal result. A separately owned peer must remain intact.
+
+Each evidence document must match the current sample's trusted private binding. Whole-document substitution is rejected. Pre-score diagnostics keep cleanup pending; final reports require verified disposal. Unusable transition evidence prevents scoring, while a later cleanup failure preserves the original score and marks the infrastructure result unusable.
+
+Inspect can report overall evaluation success while individual samples failed. It can also log a cleanup callback exception as a warning. This runner checks individual samples, scorer invocations and its cleanup ledger, rather than inferring success from the evaluation summary. These controlled fixtures do not establish arbitrary task correctness, full evaluation cancellation or private lab compatibility. See the [phase plan](workflow-plan.md).
+
+The sequential recreation check retains the full probe diagnostic separately. A removed SysV identifier can remain inconclusive because its identity cannot be recovered after disposal. The six-file positive contract does not turn that uncertainty into a broad removal claim.
