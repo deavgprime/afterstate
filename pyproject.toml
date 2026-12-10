@@ -18,6 +18,9 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 
+[project.optional-dependencies]
+inspect = ["inspect-ai==0.3.297"]
+
 [project.urls]
 Repository = "https://github.com/deavgprime/afterstate"
 Documentation = "https://github.com/deavgprime/afterstate/blob/main/docs/python.md"

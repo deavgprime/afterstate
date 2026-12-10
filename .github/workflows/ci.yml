@@ -215,6 +215,9 @@ jobs:
           python-version: '3.12'
       - name: Install pinned framework
         run: python -m pip install -r tests/integration/platforms/requirements-${{ matrix.platform }}.txt
+      - name: Inspect consumer contract tests
+        if: matrix.platform == 'inspect'
+        run: make python-inspect
       - name: Build and exercise real framework environments
         env:
           PLATFORM: ${{ matrix.platform }}

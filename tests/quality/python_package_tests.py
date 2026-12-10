@@ -20,11 +20,16 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
+INSPECT_REQUIREMENT = "inspect-ai==0.3.297; extra == 'inspect'"
+
 FIXTURE = r"""
 import json, os, sys, time
 from pathlib import Path
 settings = json.loads(Path(__file__).with_suffix('.json').read_text())
-Path(__file__).with_suffix('.pid').write_text(str(os.getpid()))
+receipt = Path(__file__).with_suffix('.pid')
+temporary = receipt.with_suffix('.pid.new')
+temporary.write_text(str(os.getpid()))
+temporary.replace(receipt)
 if sys.argv[1] == 'version':
     action = settings.get('version', 'valid')
     if action == 'valid':
@@ -90,7 +95,11 @@ def inspect_wheel(wheel):
         metadata = BytesParser().parsebytes(archive.read(metadata_names[0]))
         if metadata["Name"] != "afterstate" or metadata["Version"] != "0.1.0.dev0":
             raise AssertionError("incorrect distribution identity")
-        if metadata.get_all("Requires-Dist") or metadata["Requires-Python"] != ">=3.11":
+        if (
+            metadata.get_all("Requires-Dist") != [INSPECT_REQUIREMENT]
+            or metadata.get_all("Provides-Extra") != ["inspect"]
+            or metadata["Requires-Python"] != ">=3.11"
+        ):
             raise AssertionError("unexpected base runtime dependency")
         if metadata["License-Expression"] != "Apache-2.0":
             raise AssertionError("missing license metadata")
@@ -155,7 +164,11 @@ class InstalledClientTests(unittest.TestCase):
         assert location.is_relative_to(Path(sys.prefix).resolve())
         assert not location.is_relative_to(Path.cwd())
         assert not any(name.startswith("inspect_ai") for name in sys.modules)
-        assert distribution.requires is None
+        assert distribution.requires == [INSPECT_REQUIREMENT]
+        import afterstate.inspect
+
+        assert "inspect_ai" not in sys.modules
+        assert callable(afterstate.inspect.recover)
         assert "pytest" not in sys.modules
         cls.evidence = json.loads(Path(OPTIONS.evidence).read_text())
         cls.binary = Path(OPTIONS.binary).resolve()
@@ -454,14 +467,21 @@ class InstalledClientTests(unittest.TestCase):
                     if preflight
                     else self.binary_fixture(action="hang")
                 )
+                if not preflight:
+                    prepared_client = await Client.create_async(path)
+                    path.with_suffix(".pid").unlink()
                 pending = (
                     asyncio.create_task(Client.create_async(path))
                     if preflight
-                    else asyncio.create_task(
-                        (await Client.create_async(path)).evaluate_async(self.evidence)
-                    )
+                    else asyncio.create_task(prepared_client.evaluate_async(self.evidence))
                 )
-                await asyncio.sleep(0.1)
+                deadline = asyncio.get_running_loop().time() + 10
+                while not path.with_suffix(".pid").exists():
+                    if pending.done() or asyncio.get_running_loop().time() > deadline:
+                        pending.cancel()
+                        await asyncio.gather(pending, return_exceptions=True)
+                        self.fail("fixture did not publish child readiness")
+                    await asyncio.sleep(0.01)
                 pending.cancel()
                 asyncio.get_running_loop().call_soon(pending.cancel)
                 with self.assertRaises(asyncio.CancelledError):

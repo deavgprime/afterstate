@@ -13,6 +13,7 @@ Install development tools using the pinned versions in the workflows. Add the Go
 | `make schemas` | Examples and JSON/JUnit/SARIF validation | Python jsonschema, access to pinned official schema |
 | `make python` | Python lint, formatting and fixture/release regressions | Ruff |
 | `make python-package` | Wheel and source-distribution installation in isolated consumer environments | Pinned build tools from the quality requirements |
+| `make python-inspect` | Inspect task composition and lifecycle contract tests | Inspect 0.3.297 |
 | `make workflows` | Workflow syntax and security analysis | actionlint, zizmor |
 | `make quality` | Formatting, vet, lint, tests, coverage, dependencies, schemas, fuzzing, builds | All listed language tools |
 
