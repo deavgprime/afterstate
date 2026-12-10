@@ -81,8 +81,11 @@ def verify(tag, revision):
         or os.environ.get("GITHUB_SHA") != revision
     ):
         raise RuntimeError("release requires the trusted main revision")
-    if not api(f"repos/{repository}/branches/main")["protected"]:
+    branch = api(f"repos/{repository}/branches/main")
+    if not branch["protected"]:
         raise RuntimeError("source branch protection required")
+    if branch["commit"]["sha"] != revision:
+        raise RuntimeError("release requires the current main revision")
     if command("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") != revision:
         raise RuntimeError("tag and trusted source differ")
     summaries = api(f"repos/{repository}/rulesets?includes_parents=true&per_page=100")
