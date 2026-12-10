@@ -250,6 +250,7 @@ class Fixture:
                 raise RuntimeError("copied checkpoint mismatch")
         self.call("exec", cid, "mount", "--bind", "/checkpoint", "/checkpoint")
         self.call("exec", cid, "mount", "-o", "remount,bind,ro", "/checkpoint")
+        self.save("restoring")
         result = self.call(
             "exec",
             cid,

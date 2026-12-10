@@ -81,7 +81,7 @@ def main():
                 if stage == "allocation":
                     return bool(state["containers"])
                 if stage == "restore":
-                    return state["phase"] == "allocating" and bool(state["operations"])
+                    return state["phase"] == "restoring" and bool(state["operations"])
                 return any(op["operation"] == "restore" for op in state["operations"])
 
             wait_state(root, process, predicate)
