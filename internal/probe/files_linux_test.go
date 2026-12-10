@@ -14,7 +14,7 @@ import (
 )
 
 func TestFileObservationCornerCases(t *testing.T) {
-	for _, scenario := range []string{"matching", "append", "truncate", "mutate", "replace", "symlink", "absent", "denied", "reused_inode", "unknown_birth"} {
+	for _, scenario := range []string{"matching", "append", "truncate", "mutate", "replace", "symlink", "absent", "denied", "reused_inode", "unknown_birth", "fifo", "directory"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			old := roots["tmp_visible"]
@@ -78,6 +78,14 @@ func TestFileObservationCornerCases(t *testing.T) {
 				want = audit.Replaced
 			case "unknown_birth":
 				r.Identity.BirthKnown = false
+				want = audit.Replaced
+			case "fifo", "directory":
+				err = os.Remove(path)
+				if err == nil && scenario == "fifo" {
+					err = unix.Mkfifo(path, 0600)
+				} else if err == nil {
+					err = os.Mkdir(path, 0700)
+				}
 				want = audit.Replaced
 			}
 			if !identity.BirthKnown && (want == audit.Matching || want == audit.Changed) {

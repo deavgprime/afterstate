@@ -85,6 +85,9 @@ func inspectFile(m Manifest, r Resource) audit.State {
 	}
 	defer func() { _ = f.Close() }()
 	id, err := fileID(f)
+	if errors.Is(err, ErrGuest) {
+		return audit.Replaced
+	}
 	if err != nil {
 		return classifyError(err)
 	}
