@@ -59,7 +59,7 @@ JSON is the authoritative format. `--format junit` and `--format sarif` provide 
 - Other runtimes: [executable adapter protocol](docs/adapter-protocol.md).
 - Consumers: [JSON Schema](schemas/afterstate-v1.schema.json).
 
-Stateful orchestration and probes currently require Linux amd64 or arm64. Offline evaluation and report conversion target Linux, macOS and Windows. A compiled target is not a native test result. See the [compatibility matrix](docs/compatibility.md).
+Stateful orchestration and probes currently require Linux amd64 or arm64. Offline evaluation and report conversion target Linux, macOS and Windows. A compiled target is not a native test result. See the [compatibility matrix](docs/compatibility.md) and [external platform validation](docs/platform-validation.md).
 
 ## Limits
 

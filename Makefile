@@ -37,6 +37,10 @@ python:
 	$(PYTHON) tests/quality/fixture_tests.py
 	$(PYTHON) tests/quality/integration_tests.py
 	$(PYTHON) tests/quality/release_tests.py
+	$(PYTHON) tests/quality/platform_tests.py
+
+platform-inspect: build
+	$(PYTHON) tests/integration/platforms/inspect_runner.py --binary dist/afterstate
 
 integration: build
 	$(PYTHON) tests/integration/docker.py --binary dist/afterstate
