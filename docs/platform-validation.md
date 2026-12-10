@@ -67,3 +67,20 @@ Each evidence document must match the current sample's trusted private binding. 
 Inspect can report overall evaluation success while individual samples failed. It can also log a cleanup callback exception as a warning. This runner checks individual samples, scorer invocations and its cleanup ledger, rather than inferring success from the evaluation summary. These controlled fixtures do not establish arbitrary task correctness, full evaluation cancellation or private lab compatibility. See the [phase plan](workflow-plan.md).
 
 The sequential recreation check retains the full probe diagnostic separately. A removed SysV identifier can remain inconclusive because its identity cannot be recovered after disposal. The six-file positive contract does not turn that uncertainty into a broad removal claim.
+
+## Complete Harbor trials
+
+The Harbor workflow runner executes actual two-step trials with a deterministic agent and the standard local verifier:
+
+```sh
+python tests/integration/platforms/harbor_workflow.py \
+  --binary dist/afterstate --workdir /tmp/afterstate-harbor-workflow
+```
+
+Six required controls cover retention, file-only reset, an ineffective broad reset, real agent timeout followed by a second step, an observation-hook error with deliberately ineffective disposal, and a separate repeated trial. The last control rejects a swapped receipt, a complete prior document and a peer document against the active private ledger. Each trial has a distinct environment and independently verified disposal.
+
+Every fixture step receives its deterministic verifier reward of 1.0. This is an intentional constant task reward, not a model performance measurement. The runner separately checks each step's exception and the Afterstate verdict. A timed-out step can have a reward and a successful following step while the interrupted lifecycle remains an error. Intentional retention passes its own contract.
+
+The disposal-fault control replaces the owned environment's stop method with a no-op. Independent discovery detects and removes the survivor, keeps the cleanup failure in the report, and verifies all markers in an independently owned peer. Raw trial logs, identities and evidence remain private. Public output allows only fixed fixture names, step ordinals, expected finite rewards, exception categories and normalized findings.
+
+The fixture disables automatic host mounts and networking, then verifies allocation identity and resource limits. Mounted-mode trials, job retries, model agents and remote providers require separate testing.

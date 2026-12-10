@@ -39,6 +39,7 @@ python:
 	$(PYTHON) tests/quality/release_tests.py
 	$(PYTHON) tests/quality/platform_tests.py
 	$(PYTHON) tests/quality/inspect_workflow_tests.py
+	$(PYTHON) tests/quality/harbor_workflow_tests.py
 
 platform-inspect: build
 	$(PYTHON) tests/integration/platforms/inspect_runner.py --binary dist/afterstate
