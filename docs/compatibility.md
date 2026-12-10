@@ -4,6 +4,8 @@
 | --- | --- | --- |
 | Offline reset evaluation | Linux, macOS, Windows | Native Go tests in CI |
 | Offline process-clone evaluation | Linux, macOS, Windows | Native Go tests in CI |
+| Offline application record evaluation | Linux, macOS, Windows | Native Go tests, strict separate schema and report-format checks |
+| SQLite reference collector | New owned disposable database on Linux amd64/arm64 | [Application controls](application-state.md#sqlite-reference-collector) in native Docker jobs |
 | JSON, JUnit, SARIF | Same controller targets | Schema and parser checks |
 | Docker orchestration and recovery | Linux amd64/arm64, local Unix engine | Native Docker scenario manifest |
 | Executable adapters | Linux, trusted executable with reconciliation | Protocol and failure-injection tests |

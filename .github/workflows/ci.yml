@@ -109,10 +109,15 @@ jobs:
         run: make build
       - name: Required lifecycle controls
         run: python3 tests/integration/docker.py --binary dist/afterstate > dist/docker-report.json
+      - name: Required application record controls
+        run: python3 tests/integration/application.py --binary dist/afterstate --workdir "$RUNNER_TEMP/afterstate-application" > dist/application-report.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docker-${{ matrix.runner }}
-          path: dist/docker-report.json
+          path: |
+            dist/docker-report.json
+            dist/application-report.json
+          if-no-files-found: error
           retention-days: 7
 
   quality:

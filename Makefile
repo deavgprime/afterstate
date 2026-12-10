@@ -31,7 +31,7 @@ fuzz:
 schemas: build
 	$(PYTHON) tests/quality/formats.py --binary dist/afterstate
 
-python:
+python: build
 	ruff check examples tests
 	ruff format --check examples tests
 	$(PYTHON) tests/quality/fixture_tests.py
@@ -40,6 +40,7 @@ python:
 	$(PYTHON) tests/quality/platform_tests.py
 	$(PYTHON) tests/quality/inspect_workflow_tests.py
 	$(PYTHON) tests/quality/harbor_workflow_tests.py
+	$(PYTHON) tests/quality/application_tests.py --binary dist/afterstate
 
 platform-inspect: build
 	$(PYTHON) tests/integration/platforms/inspect_runner.py --binary dist/afterstate

@@ -56,3 +56,9 @@ Use the Python environment that contains the selected framework. Each work direc
 Hosted providers, Kubernetes warm pools and Firecracker VM restores require separate live integrations. These tests do not certify those systems. Arbitrary application memory, GPU state, inference-server caches, remote model sampling, network-policy enforcement, tenant isolation and benchmark reward contamination are outside the current detection claim. The process probes check owned fixtures, not every process an agent might start. Shifted random-stream overlap is also outside the aligned-block detector.
 
 Resource exhaustion, dataset errors, reward design, model-rate limits and scheduling throughput matter to labs, but Afterstate is not a solution for them. A pass means that all required observed predicates in the selected contract held, within the tested scope. It is not proof that an environment is universally clean or that a model result is scientifically valid.
+
+## Full workflows and external application state
+
+The [complete framework suites](platform-validation.md#complete-inspect-evaluations) additionally exercise actual Inspect evaluations and Harbor multi-step trials. They keep deterministic task rewards separate from transition and cleanup verdicts, including per-sample and per-step failures that an overall summary can obscure.
+
+The [SQLite reference suite](application-state.md#sqlite-reference-collector) covers a separate boundary: a workspace reset can pass while an external logical record survives. Its 27 controls distinguish live database operations, injected failures and evidence-binding rejection. This is one owned SQLite record, not arbitrary application memory, browser state or a private lab backend.

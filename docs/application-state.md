@@ -30,3 +30,22 @@ Cleanup is a separate required phase. Until cleanup completes, the report cannot
 A collector is trusted code responsible for its observations. It must verify store continuity independently of a workspace identifier, query the exact registered key before comparing record ownership, and read committed current state. A stale transaction can otherwise miss a committed change. A wrong empty store can otherwise look like successful removal.
 
 Reset operations and cleanup must affect only owned fixtures. A separate peer should survive both. Browser storage, arbitrary backend APIs, other database engines and private lab systems require their own tested collectors. The evidence format alone is not proof of compatibility.
+
+## SQLite reference collector
+
+The [standard-library Python collector](../examples/python/sqlite_probe.py) creates a new private disposable database. It does not attach to an existing application database. Its `prepare()` method returns evidence and an independently registered expected binding; `observe()` reads the current marker. Call `evaluate_for()` only with the expected binding saved before the operation. Keep cleanup pending until owned fixture removal is independently verified.
+
+The collector retains an original file descriptor and checks file identity alongside a private database guard. It reads the guard and exact record key in one fresh transaction, compares ownership and incarnation separately, and uses existing-file mode to avoid creating an empty replacement database. A copied guard cannot establish continuity without the original file identity. Cleanup preserves unknown files and operates through the original directory registration.
+
+Run the complete Linux fixture with a fresh private work directory and the compiled binary:
+
+```sh
+python3 tests/integration/application.py --binary dist/afterstate \
+  --workdir /tmp/afterstate-application
+```
+
+The required manifest has 19 live controls, five explicitly injected faults and three binding-rejection controls. Live cases cover deletion, retention, changed markers, owner/incarnation replacement, wrong and copied stores, missing or malformed data/schema, rollback and committed changes from another connection. Every target cleanup must preserve a separate peer's identity and marker. Unknown files, symlinks and partial-construction cleanup have additional local tests.
+
+One live control performs actual Docker workspace recreation and requires all 11 OS predicates to pass. The database remains outside that workspace, so its surviving record must separately fail removal. This demonstrates a state boundary; it does not establish that an external production application was reset.
+
+Denied access, unavailable collection, unknown transition, missing observation and false-success cleanup are injected controls, not claims of platform defects. Native Docker jobs require this suite on Linux amd64 and arm64. Raw records, paths, recovery journals and SQL errors stay private; only normalized reports are uploaded.
