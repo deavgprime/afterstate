@@ -15,10 +15,10 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from afterstate import _harbor_provider
-from afterstate._runtime import OWNER_LABEL, RuntimeFailure
+from afterstate._runtime import OWNER_LABEL, SAMPLE_LABEL, RuntimeFailure
 from afterstate.harbor import evaluate_async
 from afterstate.live import snapshot
-from afterstate.recovery import verify
+from afterstate.recovery import recover, verify
 from harbor.agents.base import BaseAgent
 from harbor.models.trial.config import AgentConfig, EnvironmentConfig, TaskConfig, TrialConfig
 from harbor.trial.hooks import TrialEvent
@@ -330,6 +330,14 @@ async def scenario(root, case):
     if case == "lost-create-response":
         assert json.loads(ledger)["state"]["intents"][0] == "unknown"
         assert not STATE["uploads"] and not STATE["setup"] and not STATE["agent"]
+        original_result = json.loads(ledger)["state"]["result"]
+        original_admission = snapshot(root / "run")
+        for _ in range(2):
+            assert (await recover(root / "run")).status == "error"
+            assert (await verify(root / "run"))["decision"] == "unknown"
+            current = json.loads((root / "run/journal.json").read_bytes())
+            assert current["state"]["result"] == original_result
+            assert snapshot(root / "run") == original_admission
     return {
         "case": case,
         "passed": True,
@@ -370,6 +378,8 @@ async def main():
         "none",
         "--label",
         OWNER_LABEL + "=" + uuid4().hex,
+        "--label",
+        SAMPLE_LABEL + "=" + uuid4().hex,
         IMAGE,
         "sleep",
         "infinity",
