@@ -30,15 +30,38 @@ jobs:
           python3 tests/quality/publication.py
           git diff --check
 
+  unit:
+    name: Unit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Native tests and race detector
+        run: go test -race -shuffle=on ./...
+      - name: Static checks
+        run: go vet ./...
+
   required:
     name: Required checks
     if: always()
-    needs: [policy]
+    needs: [policy, unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every applicable suite to pass
         env:
           POLICY: ${{ needs.policy.result }}
+          UNIT: ${{ needs.unit.result }}
         run: |
           test "$POLICY" = success
+          test "$UNIT" = success
