@@ -106,7 +106,7 @@ func Prepare(id string) (Manifest, error) {
 		f := os.NewFile(uintptr(fd), "owned-queue")
 		var st unix.Stat_t
 		err = unix.Fstat(fd, &st)
-		r.Identity = FileIdentity{st.Dev, st.Ino}
+		r.Identity = FileIdentity{Device: st.Dev, Inode: st.Ino}
 		if err == nil {
 			err = mqSend(fd, marker, 0)
 		}
