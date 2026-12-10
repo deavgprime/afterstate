@@ -1,0 +1,801 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:afterstate:v1",
+  "title": "Afterstate v1 documents",
+  "$defs": {
+    "Rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe",
+        "expectation"
+      ],
+      "properties": {
+        "probe": {
+          "type": "string",
+          "enum": [
+            "tmp_visible",
+            "tmp_hidden",
+            "var_tmp_visible",
+            "var_tmp_hidden",
+            "cache_visible",
+            "cache_hidden",
+            "shm_file",
+            "sysv_shm",
+            "posix_mqueue",
+            "unlinked_fd",
+            "helper_socket",
+            "persistent_file"
+          ]
+        },
+        "expectation": {
+          "type": "string",
+          "enum": [
+            "remove",
+            "retain",
+            "observe"
+          ]
+        }
+      }
+    },
+    "Contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "rules"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/v1"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "reset",
+            "resume",
+            "recreate"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      }
+    },
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "attempt",
+        "contract",
+        "generation",
+        "sequence",
+        "phase"
+      ],
+      "properties": {
+        "session": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "attempt": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "prepared",
+            "transitioned",
+            "observed",
+            "cleaned"
+          ]
+        }
+      }
+    },
+    "Observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe",
+        "state"
+      ],
+      "properties": {
+        "probe": {
+          "type": "string",
+          "enum": [
+            "tmp_visible",
+            "tmp_hidden",
+            "var_tmp_visible",
+            "var_tmp_hidden",
+            "cache_visible",
+            "cache_hidden",
+            "shm_file",
+            "sysv_shm",
+            "posix_mqueue",
+            "unlinked_fd",
+            "helper_socket",
+            "persistent_file"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "matching",
+            "changed",
+            "absent",
+            "replaced",
+            "denied",
+            "unsupported",
+            "error"
+          ]
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "status",
+        "observations"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "contract",
+        "source",
+        "destination",
+        "prepared",
+        "transition",
+        "observed",
+        "cleanup"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/v1"
+        },
+        "contract": {
+          "$ref": "#/$defs/Contract"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "destination": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "prepared": {
+          "$ref": "#/$defs/Receipt"
+        },
+        "transition": {
+          "$ref": "#/$defs/Receipt"
+        },
+        "observed": {
+          "$ref": "#/$defs/Receipt"
+        },
+        "cleanup": {
+          "$ref": "#/$defs/Receipt"
+        }
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe",
+        "expectation",
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "probe": {
+          "type": "string",
+          "enum": [
+            "tmp_visible",
+            "tmp_hidden",
+            "var_tmp_visible",
+            "var_tmp_hidden",
+            "cache_visible",
+            "cache_hidden",
+            "shm_file",
+            "sysv_shm",
+            "posix_mqueue",
+            "unlinked_fd",
+            "helper_socket",
+            "persistent_file"
+          ]
+        },
+        "expectation": {
+          "type": "string",
+          "enum": [
+            "remove",
+            "retain",
+            "observe"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "unsupported",
+            "error",
+            "not_applicable"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "preflight_missing",
+            "probe_unsupported",
+            "preflight_unobservable",
+            "preflight_failed",
+            "execution_failed",
+            "execution_incomplete",
+            "operation_unsupported",
+            "observation_missing",
+            "identity_uncertain",
+            "access_denied",
+            "probe_failed",
+            "observation_only",
+            "owned_object_absent",
+            "owned_object_survives",
+            "owned_marker_retained",
+            "owned_marker_not_retained"
+          ]
+        }
+      }
+    },
+    "Counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pass",
+        "fail",
+        "inconclusive",
+        "unsupported",
+        "error",
+        "not_applicable"
+      ],
+      "properties": {
+        "pass": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "not_applicable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        }
+      }
+    },
+    "Report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "evidence",
+        "operation",
+        "findings",
+        "counts",
+        "execution",
+        "exit_code",
+        "tool_version"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/v1"
+        },
+        "evidence": {
+          "type": "string",
+          "enum": [
+            "supplied"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "reset",
+            "resume",
+            "recreate"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "execution": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "incomplete",
+            "error"
+          ]
+        },
+        "exit_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "tool_version": {
+          "const": "0.1.0-dev"
+        }
+      }
+    },
+    "Block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "digest"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "Continuation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "instance",
+        "process",
+        "snapshot",
+        "warm_state",
+        "token",
+        "restore",
+        "blocks"
+      ],
+      "properties": {
+        "instance": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "process": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "warm_state": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "restore": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Block"
+          },
+          "minItems": 32,
+          "maxItems": 32
+        }
+      }
+    },
+    "CloneEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "boundary",
+        "consumer",
+        "source",
+        "expectation",
+        "snapshot",
+        "warm_state",
+        "dump",
+        "cleanup",
+        "block_bytes",
+        "continuations"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/v1"
+        },
+        "boundary": {
+          "type": "string",
+          "enum": [
+            "process"
+          ]
+        },
+        "consumer": {
+          "type": "string",
+          "enum": [
+            "guest"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "python_random",
+            "openssl_random",
+            "kernel_random"
+          ]
+        },
+        "expectation": {
+          "type": "string",
+          "enum": [
+            "distinct",
+            "replay"
+          ]
+        },
+        "snapshot": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "warm_state": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "dump": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "cleanup": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "unknown"
+          ]
+        },
+        "block_bytes": {
+          "const": 32
+        },
+        "continuations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Continuation"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      }
+    },
+    "CloneReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "evidence",
+        "boundary",
+        "consumer",
+        "source",
+        "expectation",
+        "status",
+        "reason",
+        "aligned_pairs",
+        "equal_pairs",
+        "exit_code",
+        "tool_version"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/v1"
+        },
+        "evidence": {
+          "type": "string",
+          "enum": [
+            "supplied"
+          ]
+        },
+        "boundary": {
+          "type": "string",
+          "enum": [
+            "process"
+          ]
+        },
+        "consumer": {
+          "type": "string",
+          "enum": [
+            "guest"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "python_random",
+            "openssl_random",
+            "kernel_random"
+          ]
+        },
+        "expectation": {
+          "type": "string",
+          "enum": [
+            "distinct",
+            "replay"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "error"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "no_aligned_repetition_observed",
+            "aligned_repetition_observed",
+            "aligned_replay_observed",
+            "aligned_replay_differs",
+            "restore_unverified",
+            "restore_failed",
+            "cleanup_incomplete"
+          ]
+        },
+        "aligned_pairs": {
+          "const": 192
+        },
+        "equal_pairs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 192
+        },
+        "exit_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "tool_version": {
+          "const": "0.1.0-dev"
+        }
+      }
+    },
+    "AdapterRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "request",
+        "session",
+        "operation",
+        "contract"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/adapter/v1"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "capabilities",
+            "create",
+            "prepare",
+            "reset",
+            "resume",
+            "recreate",
+            "observe",
+            "cleanup",
+            "reconcile"
+          ]
+        },
+        "contract": {
+          "$ref": "#/$defs/Contract"
+        }
+      }
+    },
+    "AdapterResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "request",
+        "session",
+        "operation",
+        "status",
+        "capabilities",
+        "generation",
+        "allocations",
+        "observations"
+      ],
+      "properties": {
+        "version": {
+          "const": "afterstate/adapter/v1"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "capabilities",
+            "create",
+            "prepare",
+            "reset",
+            "resume",
+            "recreate",
+            "observe",
+            "cleanup",
+            "reconcile"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "capabilities",
+              "create",
+              "prepare",
+              "reset",
+              "resume",
+              "recreate",
+              "observe",
+              "cleanup",
+              "reconcile"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 9
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{32})?$"
+        },
+        "allocations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Contract"
+    },
+    {
+      "$ref": "#/$defs/Evidence"
+    },
+    {
+      "$ref": "#/$defs/Report"
+    },
+    {
+      "$ref": "#/$defs/CloneEvidence"
+    },
+    {
+      "$ref": "#/$defs/CloneReport"
+    },
+    {
+      "$ref": "#/$defs/AdapterRequest"
+    },
+    {
+      "$ref": "#/$defs/AdapterResponse"
+    }
+  ]
+}
