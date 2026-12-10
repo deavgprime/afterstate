@@ -166,7 +166,7 @@ class InstalledClientTests(unittest.TestCase):
         assert location.is_relative_to(Path(sys.prefix).resolve())
         assert not location.is_relative_to(Path.cwd())
         assert not any(name.startswith("inspect_ai") for name in sys.modules)
-        assert distribution.requires == [INSPECT_REQUIREMENT]
+        assert sorted(distribution.requires) == sorted([INSPECT_REQUIREMENT, HARBOR_REQUIREMENT])
         import afterstate.inspect
 
         assert "inspect_ai" not in sys.modules
