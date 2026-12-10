@@ -260,6 +260,12 @@ func RunDocker(ctx context.Context, c RunConfig) (report audit.Report, runErr er
 		return report, ErrJournal
 	}
 	defer func() {
+		if ctx.Err() != nil {
+			d.journal.Interrupted = true
+			if err := d.store.Write(d.journal); err != nil {
+				runErr = ErrJournal
+			}
+		}
 		if d.journal.Phase == "cleaned" {
 			return
 		}

@@ -88,6 +88,7 @@ class Fixture:
                     "engine": self.engine,
                     "endpoint": ENDPOINT,
                     "phase": phase,
+                    "interrupted": CANCELLED,
                     "containers": self.containers,
                     "operations": self.operations,
                     "provenance": self.provenance,

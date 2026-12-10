@@ -70,7 +70,9 @@ jobs:
       - name: Required restored, reseeded and fresh controls
         run: python3 tests/integration/criu/run.py --binary dist/afterstate > dist/clone-report.json
       - name: Interrupted clone recovery controls
-        run: python3 tests/integration/criu/cancellation.py --binary dist/afterstate > dist/clone-recovery-report.json
+        run: |
+          python3 tests/quality/integration_tests.py
+          python3 tests/integration/criu/cancellation.py --binary dist/afterstate > dist/clone-recovery-report.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: process-clone

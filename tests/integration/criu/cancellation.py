@@ -16,13 +16,13 @@ ENDPOINT = "unix:///var/run/docker.sock"
 def wait_state(root, process, predicate):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
+        if process.poll() is not None:
+            break
         path = root / "journal.json"
         if path.exists():
             state = json.loads(path.read_text())
             if predicate(state):
                 return state
-        if process.poll() is not None:
-            break
         time.sleep(0.005)
     raise RuntimeError("required interruption point unavailable")
 
@@ -79,19 +79,27 @@ def main():
 
             def predicate(state, stage=scenario):
                 if stage == "allocation":
-                    return bool(state["containers"])
+                    return bool(state["containers"]) and state["phase"] == "allocated"
                 if stage == "restore":
                     return state["phase"] == "restoring" and bool(state["operations"])
-                return any(op["operation"] == "restore" for op in state["operations"])
+                return state["phase"] not in ("cleaning", "cleaned") and any(
+                    op["operation"] == "restore" for op in state["operations"]
+                )
 
             wait_state(root, process, predicate)
             process.send_signal(signal.SIGTERM)
             if scenario == "repeated-signal":
-                wait_state(root, process, lambda state: state["phase"] == "cleaning")
+                wait_state(
+                    root,
+                    process,
+                    lambda state: state["phase"] == "cleaning" and state.get("interrupted") is True,
+                )
                 process.send_signal(signal.SIGTERM)
             process.communicate(timeout=110)
-            if process.returncode == 0:
-                raise RuntimeError("interrupted fixture passed")
+            expected = -signal.SIGTERM if scenario == "repeated-signal" else 3
+            state = json.loads((root / "journal.json").read_text())
+            if process.returncode != expected or state.get("interrupted") is not True:
+                raise RuntimeError("fixture interruption was not confirmed")
         finally:
             if process.poll() is None:
                 process.kill()
@@ -106,6 +114,14 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
+    except (
+        RuntimeError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+        subprocess.TimeoutExpired,
+    ):
         print(json.dumps({"suite": "criu-cancellation", "status": "error"}))
         sys.exit(2)

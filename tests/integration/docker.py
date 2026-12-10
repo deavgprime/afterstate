@@ -6,12 +6,32 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ENDPOINT = "unix:///var/run/docker.sock"
+
+
+def validate_findings(report, mode, contract):
+    probes = {rule["probe"] for rule in contract["rules"]}
+    visible = {"tmp_visible", "var_tmp_visible", "cache_visible", "unlinked_fd", "helper_socket"}
+    if mode == "noop":
+        passing = set()
+    elif mode == "visible":
+        passing = visible
+    elif mode == "files":
+        passing = visible | {"tmp_hidden", "var_tmp_hidden", "cache_hidden"}
+    elif mode in ("resume", "recreate"):
+        passing = probes
+    else:
+        raise AssertionError("unknown lifecycle control")
+    expected = {probe: "pass" if probe in passing else "fail" for probe in probes}
+    actual = {finding["probe"]: finding["status"] for finding in report["findings"]}
+    if len(report["findings"]) != len(expected) or actual != expected:
+        raise AssertionError("unexpected per-probe lifecycle outcome")
 
 
 def audit(binary, work, mode, profile, expected, persistent=False):
@@ -40,6 +60,7 @@ def audit(binary, work, mode, profile, expected, persistent=False):
         raise AssertionError("unexpected finding counts")
     if report["execution"] != "complete":
         raise AssertionError("required coverage incomplete")
+    validate_findings(report, mode, json.loads(profile.read_text()))
     journal = json.loads((work / "journal.json").read_text())
     assert_clean(journal["token"])
     if journal["phase"] != "cleaned":
@@ -85,19 +106,24 @@ def cancellation(binary, work):
     try:
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError("audit exited before interruption point")
             journal = work / "journal.json"
             if journal.exists():
                 state = json.loads(journal.read_text())
                 token = state["token"]
-                if state["containers"]:
+                if state["containers"] and state["phase"] == "allocating-source":
                     break
             time.sleep(0.01)
         else:
             raise AssertionError("cancellation allocation point was not reached")
+        if process.poll() is not None:
+            raise AssertionError("audit exited before interruption signal")
         process.send_signal(signal.SIGTERM)
         process.communicate(timeout=75)
-        if process.returncode == 0:
-            raise AssertionError("cancelled audit passed")
+        state = json.loads((work / "journal.json").read_text())
+        if process.returncode != 2 or state.get("interrupted") is not True:
+            raise AssertionError("audit interruption was not confirmed")
         assert_clean(token)
     finally:
         if process.poll() is None:
@@ -186,4 +212,17 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (
+        AssertionError,
+        RuntimeError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+        subprocess.TimeoutExpired,
+    ):
+        print(json.dumps({"suite": "docker", "status": "error"}))
+        sys.exit(2)
