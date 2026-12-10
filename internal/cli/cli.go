@@ -23,7 +23,7 @@ func output(w io.Writer, r audit.Report, format string) error {
 }
 func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.Writer) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(diagnostics, "usage: afterstate evaluate|evaluate-clone|docker|adapter|recover|version")
+		_, _ = fmt.Fprintln(diagnostics, "usage: afterstate evaluate|evaluate-clone|evaluate-application|docker|adapter|recover|version")
 		return 2
 	}
 	if args[0] == "version" {
@@ -35,6 +35,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 			return 2
 		}
 		return 0
+	}
+	if args[0] == "evaluate-application" {
+		return application(args[1:], in, out, diagnostics)
 	}
 	if args[0] != "evaluate" && args[0] != "evaluate-clone" {
 		return operational(ctx, args, in, out, diagnostics)

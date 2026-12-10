@@ -41,6 +41,12 @@ def main():
     jsonschema.Draft202012Validator.check_schema(schema)
     check_identifier_patterns(schema)
     validator = jsonschema.Draft202012Validator(schema)
+    application_schema = json.loads(
+        (ROOT / "schemas/afterstate-application-v1.schema.json").read_text()
+    )
+    jsonschema.Draft202012Validator.check_schema(application_schema)
+    check_identifier_patterns(application_schema)
+    application_validator = jsonschema.Draft202012Validator(application_schema)
     source = json.loads((ROOT / "tests/quality/schema-source.json").read_text())
     with urllib.request.urlopen(source["url"], timeout=30) as response:
         data = response.read(1048576)
@@ -49,13 +55,14 @@ def main():
     sarif = json.loads(data)
     for path in (ROOT / "profiles").glob("*.json"):
         validator.validate(json.loads(path.read_text()))
-    for filename, command in [
-        ("reset-clean.json", "evaluate"),
-        ("clone-distinct.json", "evaluate-clone"),
+    for filename, command, document_validator in [
+        ("reset-clean.json", "evaluate", validator),
+        ("clone-distinct.json", "evaluate-clone", validator),
+        ("application-removed.json", "evaluate-application", application_validator),
     ]:
         path = ROOT / "examples/evidence" / filename
         supplied = json.loads(path.read_text())
-        validator.validate(supplied)
+        document_validator.validate(supplied)
         for output in ("json", "junit", "sarif"):
             result = subprocess.run(
                 [str(binary), command, "--input", str(path), "--format", output],
@@ -66,7 +73,7 @@ def main():
             if result.returncode:
                 raise AssertionError("synthetic example failed")
             if output == "json":
-                validator.validate(json.loads(result.stdout))
+                document_validator.validate(json.loads(result.stdout))
             elif output == "sarif":
                 jsonschema.validate(json.loads(result.stdout), sarif)
             else:
@@ -91,6 +98,13 @@ def main():
     )
     client = importlib.util.module_from_spec(module)
     module.loader.exec_module(client)
+    application = json.loads((ROOT / "examples/evidence/application-removed.json").read_text())
+    for state, code in (("absent", 0), ("matching", 1), ("error", 2), ("denied", 3)):
+        application["observed"]["observations"][0]["state"] = state
+        report = client.evaluate(binary, application, application=True)
+        application_validator.validate(report)
+        if report["exit_code"] != code:
+            raise AssertionError("application client lost the audit outcome")
     evidence = json.loads((ROOT / "examples/evidence/reset-clean.json").read_text())
     if client.evaluate(binary, evidence)["exit_code"] != 0:
         raise AssertionError("Python example failed")
