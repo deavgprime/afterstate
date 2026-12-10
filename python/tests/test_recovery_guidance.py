@@ -36,8 +36,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         runtime = SimpleNamespace(recheck=AsyncMock(), _survivors=AsyncMock(return_value=[]))
         with (
             patch("afterstate.recovery.Journal.open", return_value=journal),
-            patch("afterstate.recovery._validate_recovery") as validate,
-            patch("afterstate.recovery.Runtime", return_value=runtime),
+            patch("afterstate.recovery._recovery_runtime", return_value=runtime) as validate,
         ):
             result = await verify("synthetic")
         validate.assert_called_once_with(journal)
@@ -52,8 +51,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         )
         with (
             patch("afterstate.recovery.Journal.open", return_value=journal),
-            patch("afterstate.recovery._validate_recovery"),
-            patch("afterstate.recovery.Runtime", return_value=runtime),
+            patch("afterstate.recovery._recovery_runtime", return_value=runtime),
         ):
             result = await verify("synthetic")
         self.assertEqual(
@@ -68,7 +66,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
     async def test_active_owner_is_refused(self):
         with (
             patch("afterstate.recovery.Journal.open", side_effect=JournalError("journal_busy")),
-            patch("afterstate.recovery.Runtime") as runtime,
+            patch("afterstate.recovery._recovery_runtime") as runtime,
         ):
             with self.assertRaises(JournalError):
                 await verify("synthetic")
@@ -78,12 +76,13 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         journal = SimpleNamespace(close=Mock())
         with (
             patch("afterstate.recovery.Journal.open", return_value=journal),
-            patch("afterstate.recovery._validate_recovery", side_effect=JournalError("invalid")),
-            patch("afterstate.recovery.Runtime") as runtime,
+            patch(
+                "afterstate.recovery._recovery_runtime", side_effect=JournalError("invalid")
+            ) as runtime,
         ):
             with self.assertRaises(JournalError):
                 await verify("synthetic")
-        runtime.assert_not_called()
+        runtime.assert_called_once_with(journal)
         journal.close.assert_called_once()
 
 
