@@ -81,10 +81,54 @@ async def run(
     error_limit: int = 65536,
     env: Mapping[str, str] | None = None,
 ) -> tuple[int, bytes]:
-    """Drain capped pipes, and reap the direct child before return or cancellation.
+    """Run a bounded child, discarding stderr for existing private diagnostics."""
+    code, output, _ = await _run(
+        args,
+        payload,
+        timeout=timeout,
+        output_limit=output_limit,
+        error_limit=error_limit,
+        env=env,
+        retain_error=False,
+    )
+    return code, output
 
-    The executable is trusted and must not create descendants that retain pipes.
-    stderr is consumed but never returned. The caller enforces its input limit.
+
+async def capture(
+    args: Sequence[str],
+    payload: bytes = b"",
+    *,
+    timeout: float,
+    output_limit: int = 1048576,
+    error_limit: int = 65536,
+    env: Mapping[str, str] | None = None,
+) -> tuple[int, bytes, bytes]:
+    """Preserve both capped task streams without exposing them in diagnostics."""
+    return await _run(
+        args,
+        payload,
+        timeout=timeout,
+        output_limit=output_limit,
+        error_limit=error_limit,
+        env=env,
+        retain_error=True,
+    )
+
+
+async def _run(
+    args,
+    payload,
+    *,
+    timeout,
+    output_limit,
+    error_limit,
+    env,
+    retain_error,
+):
+    """Reap the trusted direct child before return, including cancellation.
+
+    The executable must not create descendants that retain pipes.
+    The caller enforces its input limit.
     """
     if sys.platform != "linux":
         raise ProcessError("process transport requires Linux")
@@ -112,12 +156,12 @@ async def run(
 
         tasks = [
             asyncio.create_task(_read(process.stdout.fileno(), output_limit, retain=True)),
-            asyncio.create_task(_read(process.stderr.fileno(), error_limit, retain=False)),
+            asyncio.create_task(_read(process.stderr.fileno(), error_limit, retain=retain_error)),
             asyncio.create_task(write()),
             asyncio.create_task(_wait(process)),
         ]
         result = await asyncio.wait_for(asyncio.gather(*tasks), timeout)
-        return result[3], result[0]
+        return result[3], result[0], result[1]
     except TimeoutError:
         raise ProcessError("process exceeded its time limit") from None
     except (OSError, ValueError):
