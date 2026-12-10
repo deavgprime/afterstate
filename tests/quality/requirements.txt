@@ -1,2 +1,4 @@
 jsonschema==4.26.0
 ruff==0.17.6
+build==1.6.1
+hatchling==1.33.0
