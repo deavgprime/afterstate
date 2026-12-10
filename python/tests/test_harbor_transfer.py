@@ -1,6 +1,7 @@
 """Guest file archives cannot escape the requested host destination."""
 
 import io
+import os
 import tarfile
 import tempfile
 import unittest
@@ -23,6 +24,48 @@ def archive(name, *, kind=tarfile.REGTYPE, size=1):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_existing_fifo_is_rejected_in_both_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            os.mkfifo(root / "file")
+            for directory in (False, True):
+                with self.subTest(directory=directory), self.assertRaises(RuntimeFailure):
+                    unpack(
+                        archive("file"), root if directory else root / "file", directory=directory
+                    )
+
+    def test_directory_enumeration_stops_at_budget(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for number in range(64):
+                (root / str(number)).touch()
+            original = os.scandir
+            consumed = []
+
+            class Scan:
+                def __enter__(self):
+                    self.entries = original(root)
+                    return self
+
+                def __exit__(self, *args):
+                    self.entries.close()
+
+                def __iter__(self):
+                    return self
+
+                def __next__(self):
+                    entry = next(self.entries)
+                    consumed.append(entry.name)
+                    return entry
+
+            with (
+                patch("afterstate._harbor_transfer.os.scandir", return_value=Scan()),
+                patch("afterstate._harbor_transfer.MAX_FILES", 2),
+            ):
+                with self.assertRaises(RuntimeFailure):
+                    pack(root, directory=True)
+            self.assertEqual(len(consumed), 3)
+
     def test_file_rename_and_directory_contents(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

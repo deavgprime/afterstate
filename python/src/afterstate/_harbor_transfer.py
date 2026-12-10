@@ -1,8 +1,9 @@
 """Bounded regular-file archives for the owned Harbor provider."""
 
 import io
+import os
+import stat
 import tarfile
-from itertools import islice
 from pathlib import Path, PurePosixPath
 
 from ._runtime import RuntimeFailure
@@ -15,7 +16,20 @@ def pack(source, *, directory, name=None):
     source = Path(source)
     if source.is_symlink() or (not source.is_dir() if directory else not source.is_file()):
         raise RuntimeFailure("transfer_source_invalid")
-    paths = sorted(islice(source.rglob("*"), MAX_FILES + 1)) if directory else [source]
+    paths = []
+    pending = [source] if directory else []
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if len(paths) >= MAX_FILES:
+                    raise RuntimeFailure("transfer_limit_exceeded")
+                if entry.is_symlink():
+                    raise RuntimeFailure("transfer_source_invalid")
+                path = Path(entry.path)
+                paths.append(path)
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(path)
+    paths = sorted(paths) if directory else [source]
     if len(paths) > MAX_FILES:
         raise RuntimeFailure("transfer_limit_exceeded")
     output = io.BytesIO()
@@ -68,20 +82,46 @@ def unpack(payload, target, *, directory):
             target = Path(target)
             if target.is_symlink():
                 raise RuntimeFailure("transfer_target_invalid")
-            if directory:
-                target.mkdir(parents=True, exist_ok=True)
-                # Python's data filter additionally rejects existing destination links
-                # that would escape the requested extraction directory.
-                archive.extractall(target, members=members, filter="data")
-            else:
-                if len(members) != 1 or not members[0].isfile():
-                    raise RuntimeFailure("transfer_archive_invalid")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                import os
-
-                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-                with os.fdopen(fd, "wb") as output:
-                    stream = archive.extractfile(members[0])
-                    output.write(stream.read(LIMIT + 1))
+            if not directory and (len(members) != 1 or not members[0].isfile()):
+                raise RuntimeFailure("transfer_archive_invalid")
+            root = target if directory else target.parent
+            root.mkdir(parents=True, exist_ok=True)
+            root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                for member in members:
+                    parts = PurePosixPath(member.name).parts if directory else (target.name,)
+                    current = os.dup(root_fd)
+                    try:
+                        directories = parts if member.isdir() else parts[:-1]
+                        for part in directories:
+                            try:
+                                os.mkdir(part, 0o700, dir_fd=current)
+                            except FileExistsError:
+                                pass
+                            child = os.open(
+                                part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=current
+                            )
+                            os.close(current)
+                            current = child
+                        if member.isfile():
+                            if not parts:
+                                raise RuntimeFailure("transfer_archive_invalid")
+                            fd = os.open(
+                                parts[-1],
+                                os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                0o600,
+                                dir_fd=current,
+                            )
+                            with os.fdopen(fd, "wb") as output:
+                                info = os.fstat(output.fileno())
+                                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                                    raise RuntimeFailure("transfer_target_invalid")
+                                os.ftruncate(output.fileno(), 0)
+                                stream = archive.extractfile(member)
+                                output.write(stream.read(LIMIT + 1))
+                    finally:
+                        os.close(current)
+            finally:
+                os.close(root_fd)
     except (tarfile.TarError, OSError, ValueError):
         raise RuntimeFailure("transfer_unavailable") from None
