@@ -2,7 +2,7 @@
 
 The Python package evaluates supplied OS lifecycle evidence through a separately installed Afterstate executable. It validates the report contract and returns all four outcomes as data: pass (0), contract violation (1), execution error (2), or incomplete coverage (3). The Go core interprets evidence. This client does not collect evidence or authenticate its origin.
 
-The supported path is Linux with Python 3.11 or 3.12 and core version `0.1.0-dev`. The base package uses only the Python standard library. Framework integrations, clone evidence and application evidence are outside this package's current supported interface. Existing direct-file examples remain separate compatibility fixtures.
+The supported path is Linux with Python 3.11 or 3.12 and core version `0.1.0-dev`. The base package uses only the Python standard library. The optional [Inspect integration](inspect.md) supports owned local Docker evaluations. Clone and application evidence are outside the package interface. Existing direct-file examples remain separate compatibility fixtures.
 
 ## Build and install
 
@@ -24,7 +24,7 @@ python3 -m venv "$consumer_dir/venv"
 "$consumer_dir/venv/bin/python" -m pip install "$afterstate_checkout/dist/python/afterstate-0.1.0.dev0-py3-none-any.whl"
 ```
 
-These instructions use local artifacts. They do not require or imply a package-index publication. The wheel contains no Go binary, test fixture or framework dependency.
+These instructions use local artifacts. They do not require or imply a package-index publication. The wheel contains no Go binary or test fixture. Installing the base package does not install Inspect; the `inspect` extra adds its pinned dependency.
 
 ## Evaluate evidence
 
