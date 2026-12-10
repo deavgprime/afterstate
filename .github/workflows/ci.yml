@@ -160,8 +160,10 @@ jobs:
           mkdir -p dist/python-consumer
           cp dist/python/afterstate-0.1.0.dev0-py3-none-any.whl dist/python/afterstate-0.1.0.dev0.tar.gz dist/python-consumer/
           cp dist/afterstate tests/quality/python_package_tests.py examples/evidence/reset-clean.json dist/python-consumer/
+          cp tests/quality/inspect_acceptance.py tests/quality/inspect_overhead.py tests/fixtures/inspect-consumer/docker_fault.py examples/inspect/local_task.py dist/python-consumer/
+          git rev-parse HEAD > dist/python-consumer/REVISION
           cd dist/python-consumer
-          sha256sum afterstate afterstate-0.1.0.dev0-py3-none-any.whl afterstate-0.1.0.dev0.tar.gz python_package_tests.py reset-clean.json > SHA256SUMS
+          sha256sum afterstate afterstate-0.1.0.dev0-py3-none-any.whl afterstate-0.1.0.dev0.tar.gz python_package_tests.py reset-clean.json inspect_acceptance.py inspect_overhead.py docker_fault.py local_task.py REVISION > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-distribution
@@ -192,7 +194,78 @@ jobs:
           sha256sum --check SHA256SUMS
           chmod 700 afterstate
           python -m pip install build==1.6.1 hatchling==1.33.0
-          python -I python_package_tests.py --binary afterstate --wheel afterstate-0.1.0.dev0-py3-none-any.whl --sdist afterstate-0.1.0.dev0.tar.gz --evidence reset-clean.json
+          python -I python_package_tests.py --binary afterstate --wheel afterstate-0.1.0.dev0-py3-none-any.whl --sdist afterstate-0.1.0.dev0.tar.gz --evidence reset-clean.json > package-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-consumer-${{ matrix.python }}
+          path: |
+            consumer/package-report.json
+            consumer/REVISION
+          if-no-files-found: error
+          retention-days: 7
+
+  inspect-consumer:
+    name: Inspect consumer (${{ matrix.python }})
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distribution
+          path: ${{ runner.temp }}/afterstate-consumer
+      - name: Verify and install the same wheel in separate environments
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          sha256sum --check SHA256SUMS
+          chmod 700 afterstate
+          python -m venv "$RUNNER_TEMP/inspect-venv"
+          python -m venv "$RUNNER_TEMP/recovery-venv"
+          "$RUNNER_TEMP/inspect-venv/bin/python" -m pip install './afterstate-0.1.0.dev0-py3-none-any.whl[inspect]'
+          "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --no-index --no-deps afterstate-0.1.0.dev0-py3-none-any.whl
+          "$RUNNER_TEMP/inspect-venv/bin/python" -m pip check
+          "$RUNNER_TEMP/recovery-venv/bin/python" -m pip check
+          docker --host "$DOCKER_HOST" pull python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7
+      - name: Test installed consumers and recovery without a checkout
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          "$RUNNER_TEMP/inspect-venv/bin/python" -I inspect_acceptance.py \
+            --binary "$PWD/afterstate" --docker "$(command -v docker)" \
+            --docker-fixture "$PWD/docker_fault.py" \
+            --base-python "$RUNNER_TEMP/recovery-venv/bin/python" \
+            --work-dir "$RUNNER_TEMP/inspect-acceptance" \
+            --output "$PWD/acceptance.json" --forbid-root "$GITHUB_WORKSPACE" \
+            > "$RUNNER_TEMP/inspect-acceptance-private.log" 2>&1
+          "$RUNNER_TEMP/inspect-venv/bin/python" -I local_task.py \
+            --binary "$PWD/afterstate" --work-dir "$RUNNER_TEMP/inspect-example" \
+            > "$RUNNER_TEMP/inspect-example-private.log" 2>&1
+      - name: Measure matched local evaluation overhead
+        if: matrix.python == '3.12'
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          "$RUNNER_TEMP/inspect-venv/bin/python" -I inspect_overhead.py \
+            --binary "$PWD/afterstate" --work-dir "$RUNNER_TEMP/inspect-overhead" \
+            --output "$PWD/overhead.json" \
+            > "$RUNNER_TEMP/inspect-overhead-private.log" 2>&1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: inspect-consumer-${{ matrix.python }}
+          path: |
+            ${{ runner.temp }}/afterstate-consumer/acceptance.json
+            ${{ runner.temp }}/afterstate-consumer/overhead.json
+            ${{ runner.temp }}/afterstate-consumer/REVISION
+          if-no-files-found: error
+          retention-days: 7
 
   framework:
     name: Framework (${{ matrix.platform }})
@@ -245,7 +318,7 @@ jobs:
   required:
     name: Required checks
     if: always()
-    needs: [policy, unit, clone, docker, quality, python-consumer, framework]
+    needs: [policy, unit, clone, docker, quality, python-consumer, inspect-consumer, framework]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -257,6 +330,7 @@ jobs:
           DOCKER: ${{ needs.docker.result }}
           QUALITY: ${{ needs.quality.result }}
           PYTHON_CONSUMER: ${{ needs.python-consumer.result }}
+          INSPECT_CONSUMER: ${{ needs.inspect-consumer.result }}
           FRAMEWORK: ${{ needs.framework.result }}
         run: |
           test "$POLICY" = success
@@ -265,4 +339,5 @@ jobs:
           test "$DOCKER" = success
           test "$QUALITY" = success
           test "$PYTHON_CONSUMER" = success
+          test "$INSPECT_CONSUMER" = success
           test "$FRAMEWORK" = success
