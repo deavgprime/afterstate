@@ -1,0 +1,178 @@
+"""Internal serial admission state for exclusively owned replacement slots."""
+
+import asyncio
+import time
+import uuid
+from dataclasses import dataclass
+
+from ._journal import Journal
+
+
+class Held(RuntimeError):
+    """Admission is unavailable; the diagnostic never contains caller data."""
+
+
+@dataclass(frozen=True)
+class Permit:
+    nonce: str
+    ordinal: int
+    epoch: int
+
+
+class Gate:
+    """One controller lifetime. Persisted permits are never resumed.
+
+    The provider must verify disposal independently before calling disposed.
+    This internal class is not an evidence authenticator or distributed lock.
+    """
+
+    def __init__(self, journal):
+        self._journal = journal
+        self._lock = asyncio.Lock()
+        self._permit = None
+        self._deadline = 0.0
+        self._pending = 0
+        self._broken = False
+
+    @classmethod
+    def create(cls, path, *, owner, daemon, contract):
+        return cls(
+            Journal.create(
+                path,
+                {"owner": owner, "daemon": daemon, "contract": contract},
+                {
+                    "phase": "ready",
+                    "epoch": 0,
+                    "ordinal": 0,
+                    "generation": None,
+                    "permit": None,
+                    "reason": "initial",
+                    "sequence": 0,
+                },
+            )
+        )
+
+    @property
+    def state(self):
+        return self._journal.state
+
+    def _commit(self, **changes):
+        state = self.state
+        state.update(changes)
+        state["sequence"] += 1
+        try:
+            self._journal.update(state)
+        except BaseException:
+            self._broken = True
+            self._permit = None
+            raise
+
+    def _check(self, permit, phase):
+        if (
+            self._broken
+            or not isinstance(permit, Permit)
+            or permit is not self._permit
+            or self.state["phase"] != phase
+        ):
+            raise Held("admission_held")
+        self._journal._check_lock()
+
+    async def reserve(self, ordinal):
+        async with self._lock:
+            state = self.state
+            if (
+                self._broken
+                or state["phase"] != "ready"
+                or type(ordinal) is not int
+                or ordinal != state["ordinal"] + 1
+                or self._pending
+            ):
+                raise Held("admission_held")
+            permit = Permit(uuid.uuid4().hex, ordinal, state["epoch"] + 1)
+            self._commit(
+                phase="reserved",
+                epoch=permit.epoch,
+                ordinal=ordinal,
+                permit=permit.nonce,
+                reason="allocation_pending",
+            )
+            self._permit = permit
+            self._deadline = time.monotonic() + 120
+            return permit
+
+    async def activate(self, permit, generation):
+        async with self._lock:
+            self._check(permit, "reserved")
+            if (
+                time.monotonic() >= self._deadline
+                or not isinstance(generation, str)
+                or generation == self.state["generation"]
+                or len(generation) != 64
+                or any(c not in "0123456789abcdef" for c in generation)
+            ):
+                self._commit(phase="quarantined", reason="allocation_invalid")
+                self._permit = None
+                raise Held("admission_held")
+            self._commit(phase="active", generation=generation, reason="admitted")
+
+    async def call(self, permit, operation):
+        async with self._lock:
+            self._check(permit, "active")
+            self._pending += 1
+        try:
+            result = await operation()
+            async with self._lock:
+                self._check(permit, "active")
+            return result
+        except BaseException:
+            # Revoke synchronously so repeated cancellation cannot leave authority live.
+            self._permit = None
+            try:
+                await self.hold("operation_uncertain")
+            except BaseException:
+                self._broken = True
+            raise
+        finally:
+            self._pending -= 1
+
+    async def begin_disposal(self, permit):
+        async with self._lock:
+            self._check(permit, "active")
+            self._commit(phase="checking", reason="disposal_pending")
+            self._permit = None
+
+    async def disposed(self, permit, *, absent):
+        async with self._lock:
+            state = self.state
+            if (
+                self._broken
+                or state["phase"] != "checking"
+                or not isinstance(permit, Permit)
+                or state["permit"] != permit.nonce
+                or state["epoch"] != permit.epoch
+                or state["ordinal"] != permit.ordinal
+            ):
+                raise Held("admission_held")
+            if absent is not True or self._pending:
+                self._commit(phase="quarantined", reason="disposal_unverified")
+                raise Held("admission_held")
+            self._commit(phase="ready", permit=None, reason="disposal_verified")
+
+    async def hold(self, reason):
+        if reason not in {
+            "operation_uncertain",
+            "disposal_unverified",
+            "allocation_invalid",
+            "interrupted",
+            "callback_failed",
+        }:
+            raise ValueError("invalid admission reason")
+        async with self._lock:
+            self._permit = None
+            if not self._broken and self.state["phase"] not in {"closed", "quarantined"}:
+                self._commit(phase="quarantined", reason=reason)
+
+    def close(self):
+        self._permit = None
+        self._broken = True
+        self._journal.close()
