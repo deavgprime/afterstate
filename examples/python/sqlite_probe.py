@@ -55,11 +55,12 @@ def evaluate_for(binary, evidence, expected):
 
 
 class SQLiteProbe:
-    """Own a new disposable database. Private registration stays in memory."""
+    """Own a new disposable database with exclusive setup before caller access."""
 
     def __init__(self, directory):
         self.directory = Path(directory).absolute()
         self._root, self._descriptors, self._owned = -1, [], set()
+        self._connection = None
         self._closed = False
         created = False
         try:
@@ -77,7 +78,12 @@ class SQLiteProbe:
             )
             self._register(descriptor)
             self._original = self._identity(os.fstat(descriptor))
-            with self.connect() as connection:
+            # Keep the connection that creates the registered store. Reopening
+            # its pathname for observation could select a substituted database.
+            self._connection = sqlite3.connect(
+                self.path.as_uri() + "?mode=rw", uri=True, timeout=0.25
+            )
+            with self._connection as connection:
                 connection.execute("CREATE TABLE fixture_guard (value TEXT NOT NULL)")
                 connection.execute(
                     "CREATE TABLE fixture_record (key TEXT PRIMARY KEY, owner TEXT, incarnation TEXT, marker BLOB)"
@@ -87,6 +93,7 @@ class SQLiteProbe:
                     "INSERT INTO fixture_record VALUES (?, ?, ?, ?)",
                     (self.record, self.session, self.incarnation, self.marker),
                 )
+            self._connection.execute("PRAGMA query_only = ON")
             if self.observe() != {"continuity": "verified", "state": "matching"}:
                 raise AuditError("application preparation failed")
         except (AuditError, OSError, sqlite3.Error):
@@ -120,6 +127,7 @@ class SQLiteProbe:
 
     @contextmanager
     def connect(self):
+        """Open a separate connection for a controlled fixture mutation."""
         # Existing-file mode prevents a missing path creating an empty store.
         connection = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=0.25)
         try:
@@ -147,18 +155,30 @@ class SQLiteProbe:
         return "verified"
 
     def observe(self):
-        """Read guard and exact key in one fresh transaction after identity checks."""
+        """Read the initialized store in a fresh transaction, without reopening."""
         try:
+            if self._connection is None:
+                return {"continuity": "error", "state": "error"}
             continuity = self._continuity()
             if continuity != "verified":
                 return {"continuity": continuity, "state": "replaced"}
-            with self.connect() as connection:
+            # This disposable fixture supports quiescent rollback-journal stores.
+            # Do not consume a foreign or unfinished journal as removal evidence.
+            for suffix in ("-journal", "-wal", "-shm"):
+                if os.path.lexists(str(self.path) + suffix):
+                    return {"continuity": "error", "state": "error"}
+            with self._connection as connection:
                 connection.execute("BEGIN")
+                if connection.execute("PRAGMA main.journal_mode").fetchone() != ("delete",):
+                    return {"continuity": "error", "state": "error"}
                 guards = connection.execute("SELECT value FROM fixture_guard LIMIT 2").fetchall()
                 rows = connection.execute(
                     "SELECT owner, incarnation, marker FROM fixture_record WHERE key = ? LIMIT 2",
                     (self.record,),
                 ).fetchall()
+                # SQLite may refresh a cached journal mode on the first read.
+                if connection.execute("PRAGMA main.journal_mode").fetchone() != ("delete",):
+                    return {"continuity": "error", "state": "error"}
                 if not guards:
                     result = {"continuity": "unknown", "state": "replaced"}
                 elif len(guards) != 1 or not self._alias(guards[0][0]) or len(rows) > 1:
@@ -219,9 +239,10 @@ class SQLiteProbe:
         return evidence, expected
 
     def cleanup(self):
-        """Remove only registered files through the original directory descriptor."""
+        """Close the reader, then remove registered files after writers have closed."""
         if self._closed:
             return
+        self._close_connection()
         if (
             self._identity(os.stat(self.directory, follow_symlinks=False))
             != self._directory_identity
@@ -241,8 +262,14 @@ class SQLiteProbe:
 
     def _close(self):
         if not self._closed:
+            self._close_connection()
             for descriptor in self._descriptors:
                 os.close(descriptor)
             if self._root >= 0:
                 os.close(self._root)
             self._closed = True
+
+    def _close_connection(self):
+        if self._connection is not None:
+            self._connection.close()
+            self._connection = None
