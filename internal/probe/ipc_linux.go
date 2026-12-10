@@ -79,7 +79,7 @@ func inspectQueue(m Manifest, r Resource) audit.State {
 	if unix.Fstat(fd, &st) != nil {
 		return audit.Broken
 	}
-	if (FileIdentity{st.Dev, st.Ino}) != r.Identity {
+	if (FileIdentity{Device: st.Dev, Inode: st.Ino}) != r.Identity {
 		return audit.Replaced
 	}
 	return inspectQueuePayload(fd, m, mqReceive, mqSend)
