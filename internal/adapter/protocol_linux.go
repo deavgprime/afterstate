@@ -12,6 +12,7 @@ import (
 	"github.com/deavgprime/afterstate/audit"
 	"github.com/deavgprime/afterstate/internal/probe"
 	"github.com/deavgprime/afterstate/internal/safefile"
+	"golang.org/x/sys/unix"
 	"io"
 	"os"
 	"path/filepath"
@@ -83,17 +84,18 @@ func executableIdentity(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", ErrCommand
 	}
-	f, err := os.Open(path)
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return "", ErrCommand
 	}
+	f := os.NewFile(uintptr(fd), "adapter-executable")
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<20 {
 		return "", ErrCommand
 	}
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if n, err := io.Copy(h, io.LimitReader(f, (64<<20)+1)); err != nil || n > 64<<20 {
 		return "", ErrCommand
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"github.com/deavgprime/afterstate/audit"
+	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"strings"
@@ -218,5 +219,36 @@ func TestDurableWriteFailureAfterAllocation(t *testing.T) {
 	remaining, err := filepath.Glob(filepath.Join(root, "*.state"))
 	if err != nil || len(remaining) != 0 {
 		t.Fatal("allocation survived durable write failure")
+	}
+}
+
+func TestExecutableIdentityRejectsSpecialAndOversizedFiles(t *testing.T) {
+	root := t.TempDir()
+	fifo := filepath.Join(root, "fifo")
+	if err := unix.Mkfifo(fifo, 0600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := executableIdentity(fifo); done <- err }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrCommand) {
+			t.Fatal("FIFO executable accepted")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("identity read blocked on FIFO")
+	}
+	large := filepath.Join(root, "large")
+	f, err := os.Create(large)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = f.Truncate((64 << 20) + 1)
+	_ = f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := executableIdentity(large); !errors.Is(err, ErrCommand) {
+		t.Fatal("oversized executable accepted")
 	}
 }
