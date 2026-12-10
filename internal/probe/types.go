@@ -12,8 +12,11 @@ import (
 var ErrGuest = errors.New("guest probe failed")
 
 type FileIdentity struct {
-	Device uint64 `json:"device"`
-	Inode  uint64 `json:"inode"`
+	Device           uint64 `json:"device"`
+	Inode            uint64 `json:"inode"`
+	BirthKnown       bool   `json:"birth_known"`
+	BirthSeconds     int64  `json:"birth_seconds"`
+	BirthNanoseconds uint32 `json:"birth_nanoseconds"`
 }
 type Resource struct {
 	Probe    audit.Probe  `json:"probe"`

@@ -14,7 +14,7 @@ import (
 )
 
 func TestFileObservationCornerCases(t *testing.T) {
-	for _, scenario := range []string{"matching", "append", "truncate", "mutate", "replace", "symlink", "absent", "denied"} {
+	for _, scenario := range []string{"matching", "append", "truncate", "mutate", "replace", "symlink", "absent", "denied", "reused_inode", "unknown_birth"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			old := roots["tmp_visible"]
@@ -72,6 +72,16 @@ func TestFileObservationCornerCases(t *testing.T) {
 				}
 				err = os.Chmod(path, 0000)
 				want = audit.Denied
+			case "reused_inode":
+				// Keep device/inode equal while representing an older inode lifetime.
+				r.Identity.BirthSeconds--
+				want = audit.Replaced
+			case "unknown_birth":
+				r.Identity.BirthKnown = false
+				want = audit.Replaced
+			}
+			if !identity.BirthKnown && (want == audit.Matching || want == audit.Changed) {
+				want = audit.Replaced
 			}
 			if err != nil {
 				t.Fatal(err)

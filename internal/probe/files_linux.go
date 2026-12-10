@@ -42,7 +42,17 @@ func fileID(f *os.File) (FileIdentity, error) {
 	if st.Mode&unix.S_IFMT != unix.S_IFREG {
 		return FileIdentity{}, ErrGuest
 	}
-	return FileIdentity{st.Dev, st.Ino}, nil
+	id := FileIdentity{Device: st.Dev, Inode: st.Ino}
+	var extended unix.Statx_t
+	if err := unix.Statx(int(f.Fd()), "", unix.AT_EMPTY_PATH, unix.STATX_BTIME, &extended); err != nil {
+		return FileIdentity{}, err
+	}
+	if extended.Mask&unix.STATX_BTIME != 0 {
+		id.BirthKnown = true
+		id.BirthSeconds = extended.Btime.Sec
+		id.BirthNanoseconds = extended.Btime.Nsec
+	}
+	return id, nil
 }
 
 func classifyError(err error) audit.State {
@@ -75,7 +85,11 @@ func inspectFile(m Manifest, r Resource) audit.State {
 	}
 	defer func() { _ = f.Close() }()
 	id, err := fileID(f)
-	if err != nil || id != r.Identity {
+	if err != nil {
+		return classifyError(err)
+	}
+	// Device and inode alone can match a new object after inode reuse.
+	if !id.BirthKnown || !r.Identity.BirthKnown || id != r.Identity {
 		return audit.Replaced
 	}
 	b, err := io.ReadAll(io.LimitReader(f, 33))
