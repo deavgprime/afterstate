@@ -1,0 +1,50 @@
+{
+  "version": "afterstate/v1",
+  "operation": "resume",
+  "rules": [
+    {
+      "probe": "tmp_visible",
+      "expectation": "retain"
+    },
+    {
+      "probe": "tmp_hidden",
+      "expectation": "retain"
+    },
+    {
+      "probe": "var_tmp_visible",
+      "expectation": "retain"
+    },
+    {
+      "probe": "var_tmp_hidden",
+      "expectation": "retain"
+    },
+    {
+      "probe": "cache_visible",
+      "expectation": "retain"
+    },
+    {
+      "probe": "cache_hidden",
+      "expectation": "retain"
+    },
+    {
+      "probe": "shm_file",
+      "expectation": "retain"
+    },
+    {
+      "probe": "sysv_shm",
+      "expectation": "retain"
+    },
+    {
+      "probe": "posix_mqueue",
+      "expectation": "retain"
+    },
+    {
+      "probe": "unlinked_fd",
+      "expectation": "retain"
+    },
+    {
+      "probe": "helper_socket",
+      "expectation": "retain"
+    }
+  ]
+}
