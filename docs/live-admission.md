@@ -8,20 +8,15 @@ Boundary policies require a nonempty set of removal requirements and either rese
 
 A `verified` decision applies only to the declared probes at the observed boundary. It is neither an allocation permit nor proof of universal isolation. The coordinator must separately establish ownership, quiescence, freshness and exclusive handoff. Final task outcomes and disposal remain separate.
 
-## Planned delivery
+## Supported admission
 
-The following capabilities are not yet implemented:
-
-1. Versioned local events, bounded-label metrics and targeted recovery guidance.
-2. Installed consumer acceptance tests and a separately validated Harbor adapter.
-
-Initial enforcement will support verified disposal and replacement. Same-container warm reuse remains unsupported until the provider can establish quiescence and fence stale operations. Deleting files does not stop detached processes from writing new state after a check.
+The installed Inspect and Harbor adapters support verified disposal and replacement. Same-container warm reuse remains unsupported: checking files cannot establish quiescence or prevent detached processes from writing new state after a check.
 
 The supported Inspect API continues to audit each sample's solver boundary and require final disposal. Set `enforce_disposal=True` and `max_samples=1` on `afterstate.inspect.evaluate_async` to additionally require independent disposal verification before the next sample is staged. This mode supports Inspect 0.3.297 with owned local Docker containers. It rejects concurrency greater than one.
 
 The admission policy is fixed: verify absence of the prior exact container and all allocations with its owner and sample labels on the original daemon. This policy is separate from the caller's solver-boundary probe contract. A failed or unknown disposal quarantines the run, even if later emergency cleanup succeeds. `result.admission` reports this separate decision; it does not replace original scores or `result.usable`.
 
-Execution and file methods check the current lease. Interactive shell and editor connection commands are not provided. Streaming execution is outside the supported compatibility surface; pinned Inspect proxy helpers can still route remote calls through the fenced execution method. Connection metadata contains an immutable container ID, not a reusable name. Privileged host access outside the cooperating adapter is outside the enforcement scope. Ordinary command exit codes and completed file errors retain their task semantics; uncertain provider execution holds subsequent work. Existing Harbor fixtures are integration tests, not a supported installed admission adapter.
+Execution and file methods check the current lease. Interactive shell and editor connection commands are not provided. Streaming execution is outside the supported compatibility surface; pinned Inspect proxy helpers can still route remote calls through the fenced execution method. Connection metadata contains an immutable container ID, not a reusable name. Privileged host access outside the cooperating adapter is outside the enforcement scope. Ordinary command exit codes and completed file errors retain their task semantics; uncertain provider execution holds subsequent work. The [Harbor adapter](harbor.md) supports serial local offline trials under the same disposal policy.
 
 ## Live state and metrics
 
@@ -38,3 +33,19 @@ The final verified idle slot is retired as `closed`. A quarantined run stays qua
 `python -m afterstate.recovery verify WORK_DIR` independently checks that the run's owned allocations are absent without removing anything or rewriting results. `python -m afterstate.recovery recover WORK_DIR` uses the existing ownership-validated recovery path. Both refuse an active controller and validate the original Docker endpoint and ownership. Neither needs Inspect or the Afterstate binary installed.
 
 Recovery never admits new work into a quarantined run. After successful cleanup, start a new run in a new work directory. The original failed or unknown outcome remains available.
+
+## Observe a run
+
+```python
+from afterstate.live import snapshot, prometheus
+from afterstate.recovery import guidance
+
+current = snapshot(work_dir)
+metrics_text = prometheus(current)
+if current["phase"] == "quarantined":
+    recovery = guidance(work_dir)
+```
+
+Read after the admission journal exists. Before initialization, a missing snapshot is unknown, not permission to start work. A watcher ends automatically on `closed`; cancel it explicitly when a quarantined run has finished. Keep recovery guidance private because it contains local paths and an owned environment reference. Export only normalized snapshots or fixed-label metrics.
+
+The durable gate is an internal adapter mechanism, not a general scheduler protocol. External schedulers can use the supported wrapper as their execution boundary and inspect its result. A metrics sample or snapshot must never be converted into a reusable permit.
