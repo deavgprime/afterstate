@@ -3,11 +3,13 @@
 package adapter
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/deavgprime/afterstate/audit"
 	"github.com/deavgprime/afterstate/internal/probe"
 	"github.com/deavgprime/afterstate/internal/safefile"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -317,8 +319,12 @@ func RunDocker(ctx context.Context, c RunConfig) (report audit.Report, runErr er
 	if err != nil {
 		return report, err
 	}
-	var before, after []audit.Observation
-	if json.Unmarshal(prepared, &before) != nil || json.Unmarshal(observed, &after) != nil {
+	before, err := decodeGuestObservations(prepared)
+	if err != nil {
+		return report, ErrCommand
+	}
+	after, err := decodeGuestObservations(observed)
+	if err != nil {
 		return report, ErrCommand
 	}
 	fingerprint, _ := c.Contract.Fingerprint()
@@ -364,4 +370,15 @@ func RunDocker(ctx context.Context, c RunConfig) (report audit.Report, runErr er
 		return report, ErrCommand
 	}
 	return audit.Evaluate(e)
+}
+
+func decodeGuestObservations(data []byte) ([]audit.Observation, error) {
+	var response struct {
+		Observations []audit.Observation `json:"observations"`
+	}
+	input := io.MultiReader(strings.NewReader(`{"observations":`), bytes.NewReader(data), strings.NewReader("}"))
+	if audit.DecodeStrict(input, &response) != nil {
+		return nil, ErrCommand
+	}
+	return response.Observations, nil
 }
