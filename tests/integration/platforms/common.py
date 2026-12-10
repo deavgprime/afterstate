@@ -353,7 +353,7 @@ def private_output(path):
             os.close(backup)
 
 
-def main(factory, platform, package, version):
+def main(factory, platform, package, version, *, run_suite=suite, suite_name="platform"):
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--workdir", type=Path)
@@ -373,18 +373,18 @@ def main(factory, platform, package, version):
         else:
             root = Path(tempfile.mkdtemp(prefix="afterstate-platform-"))
     except OSError:
-        print(json.dumps({"suite": "platform", "platform": platform, "status": "error"}))
+        print(json.dumps({"suite": suite_name, "platform": platform, "status": "error"}))
         return 2
     except ValueError:
-        print(json.dumps({"suite": "platform", "platform": platform, "status": "error"}))
+        print(json.dumps({"suite": suite_name, "platform": platform, "status": "error"}))
         return 2
     with private_output(root / "platform.log"):
         try:
             if importlib.metadata.version(package) != version:
                 raise RuntimeError("untested platform version")
-            reports = asyncio.run(suite(factory, args.binary.resolve(), root))
+            reports = asyncio.run(run_suite(factory, args.binary.resolve(), root))
             summary = {
-                "suite": "platform",
+                "suite": suite_name,
                 "platform": platform,
                 "platform_version": version,
                 "status": "executed",
@@ -393,6 +393,6 @@ def main(factory, platform, package, version):
         except (Exception, KeyboardInterrupt):
             traceback.print_exc()
             code = 2
-            summary = {"suite": "platform", "platform": platform, "status": "error"}
+            summary = {"suite": suite_name, "platform": platform, "status": "error"}
     print(json.dumps(summary))
     return code
