@@ -12,11 +12,13 @@ A `verified` decision applies only to the declared probes at the observed bounda
 
 The following capabilities are not yet implemented:
 
-1. Durable local admission control with single-use reservations, terminal quarantine and cleanup-only crash recovery.
-2. Enforcement before Inspect sample files and setup commands are staged.
-3. Versioned local events, bounded-label metrics and targeted recovery guidance.
-4. Installed consumer acceptance tests and a separately validated Harbor adapter.
+1. Versioned local events, bounded-label metrics and targeted recovery guidance.
+2. Installed consumer acceptance tests and a separately validated Harbor adapter.
 
 Initial enforcement will support verified disposal and replacement. Same-container warm reuse remains unsupported until the provider can establish quiescence and fence stale operations. Deleting files does not stop detached processes from writing new state after a check.
 
-The existing supported Inspect API continues to audit each sample's solver boundary and require final disposal. It does not acquire the planned live-admission behavior automatically. Existing Harbor fixtures are integration tests, not a supported installed admission adapter.
+The supported Inspect API continues to audit each sample's solver boundary and require final disposal. Set `enforce_disposal=True` and `max_samples=1` on `afterstate.inspect.evaluate_async` to additionally require independent disposal verification before the next sample is staged. This mode supports Inspect 0.3.297 with owned local Docker containers. It rejects concurrency greater than one.
+
+The admission policy is fixed: verify absence of the prior exact container and all allocations with its owner and sample labels on the original daemon. This policy is separate from the caller's solver-boundary probe contract. A failed or unknown disposal quarantines the run, even if later emergency cleanup succeeds. `result.admission` reports this separate decision; it does not replace original scores or `result.usable`.
+
+Execution and file methods check the current lease. Interactive shell and editor connection commands are not provided. Streaming execution is outside the supported compatibility surface; pinned Inspect proxy helpers can still route remote calls through the fenced execution method. Connection metadata contains an immutable container ID, not a reusable name. Privileged host access outside the cooperating adapter is outside the enforcement scope. Ordinary command exit codes and completed file errors retain their task semantics; uncertain provider execution holds subsequent work. Existing Harbor fixtures are integration tests, not a supported installed admission adapter.

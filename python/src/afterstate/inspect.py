@@ -22,6 +22,11 @@ class EvaluationResult:
 
     logs: list[Any]
     _summary: dict[str, Any]
+    _admission: dict[str, Any] | None = None
+
+    @property
+    def admission(self):
+        return copy.deepcopy(self._admission)
 
     @property
     def summary(self):
@@ -41,11 +46,16 @@ class EvaluationResult:
         )
 
 
-async def evaluate_async(task, *, binary, work_dir, contract, docker, model, max_samples=1):
+async def evaluate_async(
+    task, *, binary, work_dir, contract, docker, model, max_samples=1, enforce_disposal=False
+):
     """Audit one ordinary finite Task using Inspect 0.3.297 and local Docker.
 
     The original solver is the reset/resume operation. Audit findings never
     replace scores. Results are final only after independent owned cleanup.
+    enforce_disposal adds a serial pre-staging gate requiring verified disposal
+    before replacement. It does not support same-container warm reuse. Streaming
+    and interactive connections are unsupported in this mode.
     Inspect logs and the work directory contain private operational evidence.
     """
     import importlib.metadata
@@ -66,6 +76,7 @@ async def evaluate_async(task, *, binary, work_dir, contract, docker, model, max
         docker=docker,
         model=model,
         max_samples=max_samples,
+        enforce_disposal=enforce_disposal,
     )
 
 

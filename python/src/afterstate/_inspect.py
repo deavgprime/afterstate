@@ -191,7 +191,11 @@ async def _settle(operation, *, cancel_on_request=False):
     return result, cancellation or error
 
 
-async def evaluate(task, *, binary, work_dir, contract, docker, model, max_samples):
+async def evaluate(
+    task, *, binary, work_dir, contract, docker, model, max_samples, enforce_disposal=False
+):
+    if type(enforce_disposal) is not bool or (enforce_disposal and max_samples != 1):
+        raise AuditError("disposal admission requires serial evaluation")
     samples = _samples(task, docker, model, max_samples)
     contract = _contract(contract)
     client = await Client.create_async(binary)
@@ -206,6 +210,15 @@ async def evaluate(task, *, binary, work_dir, contract, docker, model, max_sampl
     records = {
         _key(sample.id): _Record(ordinal, sample.id) for ordinal, sample in enumerate(samples, 1)
     }
+    controller = None
+    if enforce_disposal:
+        from ._inspect_gate import Controller
+
+        try:
+            controller = Controller(runtime)
+        except BaseException:
+            runtime.close()
+            raise
     failed = False
 
     def note(code, record=None):
@@ -349,6 +362,8 @@ async def evaluate(task, *, binary, work_dir, contract, docker, model, max_sampl
     logs, original_error = [], None
 
     async def finalize():
+        if controller and controller.gate.state["phase"] != "ready":
+            note("admission_error")
         cleanup_status = "error"
         try:
             cleanup_status = (await runtime.finalize()).status
@@ -463,7 +478,10 @@ async def evaluate(task, *, binary, work_dir, contract, docker, model, max_sampl
 
     try:
         for sample, record in zip(samples, records.values(), strict=True):
-            sample.sandbox = SandboxEnvironmentSpec("docker", str(runtime.config(record.ordinal)))
+            sample.sandbox = SandboxEnvironmentSpec(
+                "afterstate_disposal" if controller else "docker",
+                str(runtime.config(record.ordinal)),
+            )
         wrapped = task_with(
             copy.copy(task),
             dataset=samples,
@@ -539,6 +557,9 @@ async def evaluate(task, *, binary, work_dir, contract, docker, model, max_sampl
             summary = runtime.finish(summary)
         except Exception:
             final_error = final_error or AuditError("audit finalization unavailable")
+        admission = controller.summary() if controller else None
+        if controller:
+            controller.close()
         try:
             runtime.close()
         except Exception:
@@ -549,4 +570,4 @@ async def evaluate(task, *, binary, work_dir, contract, docker, model, max_sampl
         if isinstance(final_error, asyncio.CancelledError):
             raise final_error
         raise AuditError("audit finalization unavailable") from None
-    return EvaluationResult(logs, summary)
+    return EvaluationResult(logs, summary, admission)
