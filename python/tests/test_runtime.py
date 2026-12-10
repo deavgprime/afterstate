@@ -143,6 +143,31 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             ordinal, sample_uuid=f"sample-{ordinal}", epoch=1, container_name=identifier
         )
 
+    async def test_pre_staging_ownership_confirmation_is_single_use(self):
+        value = self.docker.allocate(self.runtime)
+        token = self.runtime._plan(1)["token"]
+        candidate = await self.runtime.bind(
+            1, sample_uuid="admission-" + token, epoch=1, container_name=value["Id"]
+        )
+        self.assertEqual(self.runtime.state["attempts"][0]["binding"]["container"], value["Id"])
+        confirmed = self.runtime.confirm_sample(candidate, "framework-sample")
+        self.assertEqual(confirmed.container, candidate.container)
+        self.assertEqual(confirmed.nonce, candidate.nonce)
+        with self.assertRaises(RuntimeFailure):
+            self.runtime.confirm_sample(candidate, "replayed")
+        with self.assertRaises(RuntimeFailure):
+            self.runtime.confirm_sample(confirmed, "reassigned")
+
+    async def test_pre_staging_identity_survives_label_loss(self):
+        value = self.docker.allocate(self.runtime)
+        token = self.runtime._plan(1)["token"]
+        await self.runtime.bind(
+            1, sample_uuid="admission-" + token, epoch=1, container_name=value["Id"]
+        )
+        value["Config"]["Labels"].clear()
+        with self.assertRaises(RuntimeFailure):
+            await self.runtime._survivors()
+
     async def test_concurrent_bindings_and_substitution(self):
         first, second = await asyncio.gather(self.bind(), self.bind(2, "b" * 64))
         self.assertNotEqual(first.container, second.container)
