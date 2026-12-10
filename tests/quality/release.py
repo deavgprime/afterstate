@@ -26,6 +26,7 @@ REQUIRED = {
     "Docker (ubuntu-24.04-arm)",
     "Process clone",
     "Framework (inspect)",
+    "Framework (harbor)",
     "Required checks",
 }
 

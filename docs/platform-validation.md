@@ -14,6 +14,22 @@ make build
   --binary dist/afterstate --workdir /tmp/afterstate-inspect-evidence
 ```
 
+## Harbor
+
+The Harbor 0.28.0 integration uses `DockerEnvironment` lifecycle, command, upload and download methods. It executes the same eight controls on Linux amd64:
+
+```sh
+python3 -m venv /tmp/afterstate-harbor-venv
+/tmp/afterstate-harbor-venv/bin/pip install -r tests/integration/platforms/requirements-harbor.txt
+make build
+/tmp/afterstate-harbor-venv/bin/python tests/integration/platforms/harbor_runner.py \
+  --binary dist/afterstate --workdir /tmp/afterstate-harbor-evidence
+```
+
+Harbor's Compose transfer preserves host file ownership. A private executable uploaded with a different owner can be inaccessible to the guest user when DAC override capabilities are removed. The adapter sets the intended guest owner and private permissions after each upload. A mandatory live control assigns a different guest owner, requires an execution permission failure, and then verifies successful execution after normalization. This control runs for every allocated environment, including the recreation destination.
+
+## Controls and evidence
+
 Use a new private work directory outside the checkout. Docker must be available at the explicit local Unix socket. The runner does not use a remote Docker context. Each test creates its own labelled container with networking disabled, bounded resources and no host mounts. It does not use an existing application environment.
 
 | Control | Required result |
@@ -31,4 +47,4 @@ File cleanup uses ordinary `find` commands through the framework, rather than Af
 
 The runner checks exact per-probe outcomes and exit codes. Cleanup is complete only after the framework stops the environment and independent discovery finds no owned containers. Emergency removal of a leaked container keeps the integration result failed. Only the normalized JSON summary is uploaded by CI. Detailed framework diagnostics and operational receipts remain private.
 
-This verifies the specified local environment API, including its real container lifecycle. It does not measure model performance, run remote inference, certify every Inspect task or test hosted providers. The retained-session control is continuity across commands, not a suspend/resume API claim. Recreation is a new environment, not a process snapshot clone. The separate CRIU suite covers actual resident-process restoration.
+This verifies the specified local environment API, including its real container lifecycle. It does not measure model performance, run remote inference, certify every Inspect or Harbor task or test hosted providers. The retained-session control is continuity across commands, not a suspend/resume API claim. Recreation is a new environment, not a process snapshot clone. The separate CRIU suite covers actual resident-process restoration.
