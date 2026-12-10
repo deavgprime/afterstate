@@ -30,8 +30,14 @@ esac
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", root+":"+os.Getenv("PATH"))
-	code := Run(context.Background(), []string{"recover", "--disposable", "--endpoint", "unix:///synthetic.sock", "--workdir", filepath.Join(root, "private")}, strings.NewReader(""), failedWriter{}, io.Discard)
-	if code != 2 {
-		t.Fatalf("output failure returned %d, want 2", code)
+	for _, tc := range []struct {
+		name string
+		out  io.Writer
+		code int
+	}{{"complete", io.Discard, 0}, {"failed-output", failedWriter{}, 2}} {
+		code := Run(context.Background(), []string{"recover", "--disposable", "--endpoint", "unix:///synthetic.sock", "--workdir", filepath.Join(root, tc.name)}, strings.NewReader(""), tc.out, io.Discard)
+		if code != tc.code {
+			t.Fatalf("%s returned %d, want %d", tc.name, code, tc.code)
+		}
 	}
 }
