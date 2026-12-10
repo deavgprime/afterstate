@@ -48,6 +48,7 @@ class Gate:
                     "permit": None,
                     "reason": "initial",
                     "sequence": 0,
+                    "counts": {"verified": 0, "failed": 0, "unknown": 0},
                 },
             )
         )
@@ -60,6 +61,11 @@ class Gate:
         state = self.state
         state.update(changes)
         state["sequence"] += 1
+        if changes.get("reason") == "disposal_verified":
+            state["counts"]["verified"] += 1
+        elif changes.get("phase") == "quarantined":
+            outcome = "failed" if changes.get("reason") == "disposal_failed" else "unknown"
+            state["counts"][outcome] += 1
         try:
             self._journal.update(state)
         except BaseException:
@@ -154,7 +160,10 @@ class Gate:
             ):
                 raise Held("admission_held")
             if absent is not True or self._pending:
-                self._commit(phase="quarantined", reason="disposal_unverified")
+                self._commit(
+                    phase="quarantined",
+                    reason="disposal_failed" if absent is False else "disposal_unknown",
+                )
                 raise Held("admission_held")
             self._commit(phase="ready", permit=None, reason="disposal_verified")
 
@@ -162,6 +171,7 @@ class Gate:
         if reason not in {
             "operation_uncertain",
             "disposal_unverified",
+            "disposal_unknown",
             "allocation_invalid",
             "interrupted",
             "callback_failed",
@@ -171,6 +181,11 @@ class Gate:
             self._permit = None
             if not self._broken and self.state["phase"] not in {"closed", "quarantined"}:
                 self._commit(phase="quarantined", reason=reason)
+
+    def finish(self):
+        """Retire a verified idle slot; quarantine remains visible after cleanup."""
+        if not self._broken and self.state["phase"] == "ready":
+            self._commit(phase="closed", reason="finished")
 
     def close(self):
         self._permit = None

@@ -205,7 +205,7 @@ class GatedDocker(DockerSandboxEnvironment):
             primary = primary or error
         if primary is not None or interrupted:
             try:
-                await controller.gate.hold("disposal_unverified")
+                await controller.gate.hold("disposal_unknown")
             except BaseException:
                 pass
             if primary is not None:

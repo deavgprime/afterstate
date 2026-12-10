@@ -22,3 +22,11 @@ The supported Inspect API continues to audit each sample's solver boundary and r
 The admission policy is fixed: verify absence of the prior exact container and all allocations with its owner and sample labels on the original daemon. This policy is separate from the caller's solver-boundary probe contract. A failed or unknown disposal quarantines the run, even if later emergency cleanup succeeds. `result.admission` reports this separate decision; it does not replace original scores or `result.usable`.
 
 Execution and file methods check the current lease. Interactive shell and editor connection commands are not provided. Streaming execution is outside the supported compatibility surface; pinned Inspect proxy helpers can still route remote calls through the fenced execution method. Connection metadata contains an immutable container ID, not a reusable name. Privileged host access outside the cooperating adapter is outside the enforcement scope. Ordinary command exit codes and completed file errors retain their task semantics; uncertain provider execution holds subsequent work. Existing Harbor fixtures are integration tests, not a supported installed admission adapter.
+
+## Live state and metrics
+
+`afterstate.live.snapshot(work_dir)` reads a sanitized committed snapshot without acquiring the controller's lifetime lock. `afterstate.live.watch(work_dir, after=0)` yields updated snapshots with a `skipped` count when transitions occurred between reads. This is bounded state polling, not a lossless event log. Slow or disconnected readers cannot change decisions or delay cleanup.
+
+Snapshots distinguish verified disposal, confirmed surviving allocations and unknown observations. Disposal outcome counters are committed by the controller rather than inferred by the reader. `afterstate.live.prometheus(snapshot)` produces text exposition with fixed phase and outcome labels. It starts no network listener and includes no sample IDs, environment IDs, paths or task content. Counters describe one run and reset for a new run.
+
+The final verified idle slot is retired as `closed`. A quarantined run stays quarantined after emergency cleanup. Live state never authorizes work, establishes final audit eligibility, or replaces the original framework result.
