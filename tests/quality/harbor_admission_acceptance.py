@@ -7,12 +7,15 @@ import hashlib
 import importlib.metadata
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
-from afterstate._runtime import RuntimeFailure
+from afterstate import _harbor_provider
+from afterstate._runtime import OWNER_LABEL, RuntimeFailure
 from afterstate.harbor import evaluate_async
 from afterstate.live import snapshot
 from afterstate.recovery import verify
@@ -32,6 +35,7 @@ CASES = (
     "cancel-exec",
     "cancel-stop",
     "swapped-result",
+    "lost-create-response",
 )
 STATE = {}
 
@@ -42,6 +46,7 @@ def require(condition, message):
 
 
 def installed_origin(forbidden):
+    require(sys.flags.optimize == 0, "optimized Python disables acceptance assertions")
     require(sys.flags.isolated == 1, "run the copied harness with Python isolated mode")
     distribution = importlib.metadata.distribution("afterstate")
     files = {Path(distribution.locate_file(item)).resolve() for item in distribution.files or []}
@@ -257,12 +262,21 @@ async def scenario(root, case):
 
             env._start = slow_start
 
+    original_command = _harbor_provider._command
+
+    async def controlled_command(snapshot, *args, **kwargs):
+        output = await original_command(snapshot, *args, **kwargs)
+        if case == "lost-create-response" and args[:2] == ("container", "create"):
+            raise RuntimeFailure("controlled_lost_create_response")
+        return output
+
     result = None
     raised = None
     try:
-        result = await evaluate_async(
-            configs, image=IMAGE, work_dir=root / "run", configure_trial=configure
-        )
+        with patch.object(_harbor_provider, "_command", side_effect=controlled_command):
+            result = await evaluate_async(
+                configs, image=IMAGE, work_dir=root / "run", configure_trial=configure
+            )
     except BaseException as exc:
         raised = exc
         if expected_error is None or not isinstance(exc, expected_error):
@@ -275,15 +289,26 @@ async def scenario(root, case):
     assert (raised is not None) == (expected_error is not None), (case, raised)
     expected = 2 if case == "clean" else 1
     assert len(STATE["constructed"]) == expected, (case, STATE)
+    admitted_ids = set(STATE["constructed"])
+    for stage in ("setup", "agent", "uploads"):
+        assert set(STATE[stage]) <= admitted_ids, (case, stage)
+    final = snapshot(root / "run")
     if case == "clean":
         assert len(set(STATE["setup"])) == 2 and len(set(STATE["agent"])) == 2
         assert len(set(STATE["uploads"])) == 2
         assert result.complete and len(result.trials) == 2
+        assert final["phase"] == "closed"
+        assert final["counts"] == {"verified": 2, "failed": 0, "unknown": 0}
+        for item in result.trials:
+            assert item.id in admitted_ids and not item.recorded_exceptions()
+            assert item.verifier_result.rewards == {"reward": 7.0}
+            assert STATE["setup"].count(item.id) == 1
+            assert STATE["agent"].count(item.id) == 1
     else:
         assert snapshot(root / "run")["phase"] == "quarantined", (case, snapshot(root / "run"))
         if result:
             assert not result.complete
-    if result and case not in ("swapped-result",):
+    if result and case != "lost-create-response":
         assert result.trials[0].verifier_result.rewards == {"reward": 7.0}, (case, result.trials[0])
     if case == "step-error":
         first = result.trials[0]
@@ -292,15 +317,39 @@ async def scenario(root, case):
         assert first.verifier_result.rewards == {"reward": 7.0}
     # This check must not erase the original failure or reward.
     ledger = (root / "run/journal.json").read_bytes()
-    assert (await verify(root / "run"))["decision"] == "verified"
+    expected_decision = "unknown" if case == "lost-create-response" else "verified"
+    assert (await verify(root / "run"))["decision"] == expected_decision
     assert (root / "run/journal.json").read_bytes() == ledger
+    owner = json.loads(ledger)["identity"]["owner"]
+    assert (
+        docker(
+            "container", "ls", "--all", "--quiet", "--filter", "label=" + OWNER_LABEL + "=" + owner
+        )
+        == ""
+    )
+    if case == "lost-create-response":
+        assert json.loads(ledger)["state"]["intents"][0] == "unknown"
+        assert not STATE["uploads"] and not STATE["setup"] and not STATE["agent"]
     return {
         "case": case,
         "passed": True,
         "trials_created": expected,
         "owned_survivors": 0,
         "phase": snapshot(root / "run")["phase"],
+        "verification": expected_decision,
     }
+
+
+def docker(*args):
+    return (
+        subprocess.check_output(
+            ["docker", "--host", "unix:///var/run/docker.sock", *args],
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+        .decode()
+        .strip()
+    )
 
 
 async def main():
@@ -314,9 +363,27 @@ async def main():
     assert origin["wheel_sha256"] == hashlib.sha256(args.wheel.read_bytes()).hexdigest()
     args.work_dir.mkdir(mode=0o700)
     results = []
-    for case in CASES:
-        # Separate tasks keep delivered cancellation local to each scenario.
-        results.append(await asyncio.create_task(scenario(args.work_dir / case, case)))
+    peer = docker(
+        "container",
+        "create",
+        "--network",
+        "none",
+        "--label",
+        OWNER_LABEL + "=" + uuid4().hex,
+        IMAGE,
+        "sleep",
+        "infinity",
+    )
+    try:
+        docker("container", "start", peer)
+        for case in CASES:
+            # Separate tasks keep delivered cancellation local to each scenario.
+            current = await asyncio.create_task(scenario(args.work_dir / case, case))
+            assert docker("container", "inspect", "--format", "{{.State.Running}}", peer) == "true"
+            current["peer_preserved"] = True
+            results.append(current)
+    finally:
+        docker("container", "rm", "--force", peer)
     assert installed_origin([args.forbid_root.resolve()]) == origin
     args.output.write_text(
         json.dumps(
