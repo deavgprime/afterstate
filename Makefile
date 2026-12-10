@@ -50,6 +50,7 @@ python-package: build
 
 python-inspect: build
 	PYTHONPATH=python/src $(PYTHON) tests/quality/inspect_consumer_tests.py
+	PYTHONPATH=python/src $(PYTHON) tests/quality/inspect_gate_tests.py
 
 platform-inspect: build
 	$(PYTHON) tests/integration/platforms/inspect_runner.py --binary dist/afterstate
