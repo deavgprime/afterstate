@@ -20,6 +20,7 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
+HARBOR_REQUIREMENT = "harbor==0.28.0; (python_version >= '3.12') and extra == 'harbor'"
 INSPECT_REQUIREMENT = "inspect-ai==0.3.297; extra == 'inspect'"
 
 FIXTURE = r"""
@@ -96,8 +97,9 @@ def inspect_wheel(wheel):
         if metadata["Name"] != "afterstate" or metadata["Version"] != "0.1.0.dev0":
             raise AssertionError("incorrect distribution identity")
         if (
-            metadata.get_all("Requires-Dist") != [INSPECT_REQUIREMENT]
-            or metadata.get_all("Provides-Extra") != ["inspect"]
+            sorted(metadata.get_all("Requires-Dist") or [])
+            != sorted([INSPECT_REQUIREMENT, HARBOR_REQUIREMENT])
+            or sorted(metadata.get_all("Provides-Extra") or []) != ["harbor", "inspect"]
             or metadata["Requires-Python"] != ">=3.11"
         ):
             raise AssertionError("unexpected base runtime dependency")
