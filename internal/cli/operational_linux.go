@@ -101,7 +101,9 @@ func operational(ctx context.Context, args []string, in io.Reader, out, diagnost
 				_, _ = fmt.Fprintln(diagnostics, "adapter recovery incomplete")
 				return 2
 			}
-			_, _ = fmt.Fprintln(out, `{"recovery":"complete"}`)
+			if _, err := fmt.Fprintln(out, `{"recovery":"complete"}`); err != nil {
+				return 2
+			}
 			return 0
 		}
 		r, err := adapter.RunExecutable(bounded, *executable, path, c)
@@ -129,7 +131,9 @@ func operational(ctx context.Context, args []string, in io.Reader, out, diagnost
 			_, _ = fmt.Fprintln(diagnostics, "owned cleanup incomplete")
 			return 2
 		}
-		_, _ = fmt.Fprintln(out, `{"recovery":"complete"}`)
+		if _, err := fmt.Fprintln(out, `{"recovery":"complete"}`); err != nil {
+			return 2
+		}
 		return 0
 	}
 	b, err := safefile.ReadRegular(filepath.Dir(*contract), filepath.Base(*contract), 1<<20)
