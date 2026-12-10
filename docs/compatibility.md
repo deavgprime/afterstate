@@ -17,4 +17,6 @@ Inspect's exec/read/write methods and Harbor's environment interface can transpo
 
 The schema and subprocess interface are model-independent. That does not mean every model, agent framework or provider has been tested. Native and emulated execution are separate categories. The repository's CI results, not a cross-build alone, determine which target has execution evidence.
 
+File probes require Linux `statx` birth-time metadata to confirm that an observed file is the original object. If the filesystem cannot supply this lifetime identity, an existing file remains inconclusive even when its contents match. Queue and helper-service probes also require continuity of the relevant IPC or network namespace. A changed namespace is inconclusive for reset or resume; an explicit recreation contract evaluates the declared destination instead.
+
 Sources: [Inspect extension interface](https://inspect.aisi.org.uk/extensions-sandboxes.html), [Harbor environment interface](https://github.com/harbor-framework/harbor/blob/49eae778380cee95ce66a8e3ba70d8ae927b0a01/src/harbor/environments/base.py).

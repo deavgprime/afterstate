@@ -116,9 +116,7 @@ def main():
     )
     if result.returncode:
         raise AssertionError("shell example failed")
-    print(
-        "Schemas, JSON, JUnit, official SARIF schema, client examples and privacy checks passed."
-    )
+    print("Schemas, JSON, JUnit, official SARIF schema, client examples and privacy checks passed.")
 
 
 if __name__ == "__main__":
