@@ -43,3 +43,7 @@ Recovery verifies the original local engine and ownership token, including alloc
 From a clean committed checkout, run `python3 tests/quality/release.py --output dist/release-rehearsal`. It builds six binaries and records source identity, versions, build flags and checksums. This local command does not publish or create an attestation.
 
 The manual Release workflow accepts an existing version tag at the current protected main revision. An active tag ruleset must restrict updates and deletions for `refs/tags/v*`. The gate requires successful push CI for that exact revision and every required native/integration job. The workflow rebuilds from source, creates provenance attestations, verifies their source revision and hosted-runner identity, and publishes checksummed assets. A successful rehearsal does not prove the remote signing/publication path has executed.
+
+## Installed Inspect acceptance
+
+The required Inspect consumer jobs install the same wheel in a framework environment and a base-only recovery environment. They run the [external consumer controls](inspect-validation.md) and ordinary example on Python 3.11 and 3.12. The Python 3.12 job also records [matched local overhead](inspect-overhead.md). Downloaded artifact checksums bind the binary, wheel and copied test scripts to the build. Raw task logs and ownership journals are excluded from uploaded results.

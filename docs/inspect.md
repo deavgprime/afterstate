@@ -76,3 +76,7 @@ print(cleanup.status, cleanup.recovery)
 Recovery refuses an active run, verifies journal-owned objects, preserves peers, and records recovery separately from the original outcome. Keep the private work directory until recovery is complete.
 
 These are trusted local diagnostics for owned fixtures. They do not authenticate evidence against a malicious root solver, prove removal outside the selected probe scope, or establish compatibility with arbitrary container images and providers.
+
+## Validation
+
+See [installed consumer validation](inspect-validation.md) for reproducible task, disposal and recovery controls, and [local timing measurements](inspect-overhead.md) for matched baseline and audited runs. Required CI installs the built artifacts into separate Python 3.11 and 3.12 environments without a source checkout. It retains normalized results and source revision only; operational logs remain private.

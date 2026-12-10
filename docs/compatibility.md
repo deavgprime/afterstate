@@ -14,6 +14,7 @@
 | Firecracker or VM snapshots | Unverified | Requires a separate actual VM test |
 | Cloud accounts and providers | Unverified | No live account tests in this project phase |
 | Inspect AI 0.3.297 | Local Docker environment API, Linux amd64 | [Eight required framework controls](platform-validation.md) |
+| Installed Inspect consumer | Python 3.11/3.12, Inspect 0.3.297, owned local Linux amd64 Docker | [Artifact-only consumer and recovery controls](inspect-validation.md) |
 | Inspect AI 0.3.297 workflows | Actual local Task, solver and scorer execution, Linux amd64 | [Complete evaluation controls](platform-validation.md#complete-inspect-evaluations); no model calls |
 | Harbor 0.28.0 | Local Docker environment API, Linux amd64 | [Eight framework controls and ownership regression](platform-validation.md) |
 | Harbor 0.28.0 workflows | Actual local multi-step Trial, deterministic agent and verifier, Linux amd64 | [Complete trial controls](platform-validation.md#complete-harbor-trials); no model calls |
