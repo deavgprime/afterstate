@@ -88,6 +88,7 @@ class Fixture:
                     "engine": self.engine,
                     "endpoint": ENDPOINT,
                     "phase": phase,
+                    "interrupted": CANCELLED,
                     "containers": self.containers,
                     "operations": self.operations,
                     "provenance": self.provenance,
@@ -250,6 +251,7 @@ class Fixture:
                 raise RuntimeError("copied checkpoint mismatch")
         self.call("exec", cid, "mount", "--bind", "/checkpoint", "/checkpoint")
         self.call("exec", cid, "mount", "-o", "remount,bind,ro", "/checkpoint")
+        self.save("restoring")
         result = self.call(
             "exec",
             cid,

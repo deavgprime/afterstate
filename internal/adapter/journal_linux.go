@@ -16,14 +16,15 @@ import (
 var ErrJournal = errors.New("private recovery journal unavailable")
 
 type Journal struct {
-	Contract   string   `json:"contract"`
-	Version    string   `json:"version"`
-	Token      string   `json:"token"`
-	Endpoint   string   `json:"endpoint"`
-	Engine     string   `json:"engine"`
-	Phase      string   `json:"phase"`
-	Containers []string `json:"containers"`
-	Volumes    []string `json:"volumes"`
+	Contract    string   `json:"contract"`
+	Version     string   `json:"version"`
+	Token       string   `json:"token"`
+	Endpoint    string   `json:"endpoint"`
+	Engine      string   `json:"engine"`
+	Phase       string   `json:"phase"`
+	Interrupted bool     `json:"interrupted,omitempty"`
+	Containers  []string `json:"containers"`
+	Volumes     []string `json:"volumes"`
 }
 type Store struct {
 	root string
