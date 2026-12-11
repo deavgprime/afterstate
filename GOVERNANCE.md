@@ -1,6 +1,6 @@
 # Governance
 
-Afterstate is maintained by a single maintainer listed in [MAINTAINERS.md](MAINTAINERS.md), who owns the repository and makes final decisions.
+Afterstate is maintained by a single maintainer listed in [MAINTAINERS.md](MAINTAINERS.md), who makes final project decisions. The repository is hosted by the haawklabs organization.
 
 ## Decisions
 
@@ -8,7 +8,7 @@ Proposals start as an issue with scope and acceptance criteria, as described in 
 
 ## Review policy
 
-All changes reach `main` through pull requests. A pull request merges only after the required CI checks pass on its final revision and the maintainer has reviewed the diff. Changes from automated tools, including dependency updates, follow the same rule.
+All changes reach `main` through pull requests. A pull request merges only after the required CI checks pass on its final revision and the diff has been reviewed. Changes from automated tools, including dependency updates, follow the same rule.
 
 ## Adding maintainers
 
@@ -16,4 +16,4 @@ A regular contributor may be invited as a maintainer after a sustained record of
 
 ## Continuity
 
-If the owner can no longer maintain the project, the owner will either appoint a successor maintainer with repository administration rights, or archive the repository with at least 30 days of notice in a pinned issue and the README.
+If maintenance stops, the maintainer should document the status in a pinned issue and the README, and arrange a successor or archive the repository. No uninterrupted maintenance or advance-notice guarantee is offered.

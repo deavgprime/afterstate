@@ -8,15 +8,16 @@ Do not post credentials, raw checkpoint images, private journals or environment 
 
 ## Response
 
-A maintainer acknowledges a report within 2 working days. The maintainer then confirms or rejects the issue, agrees a disclosure date with the reporter, and publishes a GitHub security advisory with the fix. Reporters are credited unless they ask not to be.
+The maintainer aims to acknowledge reports within two working days, but response times are not guaranteed. Validated reports are coordinated privately with the reporter, including a disclosure date and an advisory when appropriate. Reporter attribution is included only with consent.
 
 ## Supported versions
 
-The project is in initial development and has no tagged release yet. Security fixes target the current `main` branch. When releases exist, only the latest release receives fixes until a longer support policy is published.
+The project is in initial development. Security fixes target the current `main` branch and, once published, the latest development prerelease. Earlier revisions have no backport commitment. This is not a long-term support policy.
 
 | Version | Supported |
 | --- | --- |
 | `main` | Yes |
+| Latest development prerelease, once published | Yes |
 | Earlier revisions | No |
 
 ## Scope
