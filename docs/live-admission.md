@@ -45,6 +45,20 @@ The final verified idle slot is retired as `closed`. A quarantined run stays qua
 
 `python -m afterstate.recovery verify WORK_DIR` independently checks that the run's owned allocations are absent without removing anything or rewriting results. `python -m afterstate.recovery recover WORK_DIR` uses the existing ownership-validated recovery path. Both refuse an active controller and validate the original Docker endpoint and ownership. Neither needs Inspect or the Afterstate binary installed.
 
+`afterstate.measurement.RecoveryMetrics` optionally measures the complete public recovery and verification calls, including journal validation. It returns the original results and re-raises original exceptions. After either outcome, `last` contains a frozen record with only the operation, fixed outcome and elapsed seconds. A failed verification, unknown observation, incomplete recovery, raised error and cancellation remain distinct. Legacy calls do not collect timing automatically.
+
+```python
+from afterstate.measurement import RecoveryMetrics
+
+measurement = RecoveryMetrics()
+try:
+    result = await measurement.recover(work_dir)
+finally:
+    metrics_text = measurement.prometheus()
+```
+
+The holder retains fixed-size count/sum statistics for its lifetime and rejects concurrent use. Rendering starts no listener and performs no cleanup. Timing uses a monotonic clock; invalid timing or exhausted numeric bounds omit that sample and increment a bounded availability counter, without replacing the operation's result or exception. The summary provides counts and sums, not percentiles. Cancellation timing ends when the public call raises; it does not independently prove guest quiescence. Keep metric export outside the operation and handle any exporter failure separately.
+
 Recovery never admits new work into a quarantined run. After successful cleanup, start a new run in a new work directory. The original failed or unknown outcome remains available.
 
 ## Observe a run
