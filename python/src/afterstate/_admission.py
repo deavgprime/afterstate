@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from . import _timing
 from ._journal import Journal
+from .observation import observe_disposal
 
 REASONS = (
     "initial",
@@ -220,10 +221,13 @@ class Gate:
                 or state["ordinal"] != permit.ordinal
             ):
                 raise Held("admission_held")
-            if absent is not True or self._pending:
+            observation = observe_disposal(absent=absent, pending=self._pending)
+            if observation.would_hold:
                 self._commit(
                     phase="quarantined",
-                    reason="disposal_failed" if absent is False else "disposal_unknown",
+                    reason="disposal_failed"
+                    if observation.outcome == "failed"
+                    else "disposal_unknown",
                 )
                 raise Held("admission_held")
             self._commit(phase="ready", permit=None, reason="disposal_verified")
