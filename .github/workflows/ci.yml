@@ -160,10 +160,10 @@ jobs:
           mkdir -p dist/python-consumer
           cp dist/python/afterstate-0.1.0.dev0-py3-none-any.whl dist/python/afterstate-0.1.0.dev0.tar.gz dist/python-consumer/
           cp dist/afterstate tests/quality/python_package_tests.py examples/evidence/reset-clean.json dist/python-consumer/
-          cp tests/quality/admission_acceptance.py tests/quality/inspect_acceptance.py tests/quality/inspect_overhead.py tests/fixtures/inspect-consumer/docker_fault.py examples/inspect/local_task.py dist/python-consumer/
+          cp tests/quality/harbor_admission_acceptance.py tests/quality/admission_acceptance.py tests/quality/inspect_acceptance.py tests/quality/inspect_overhead.py tests/fixtures/inspect-consumer/docker_fault.py examples/inspect/local_task.py dist/python-consumer/
           git rev-parse HEAD > dist/python-consumer/REVISION
           cd dist/python-consumer
-          sha256sum afterstate afterstate-0.1.0.dev0-py3-none-any.whl afterstate-0.1.0.dev0.tar.gz python_package_tests.py reset-clean.json admission_acceptance.py inspect_acceptance.py inspect_overhead.py docker_fault.py local_task.py REVISION > SHA256SUMS
+          sha256sum afterstate afterstate-0.1.0.dev0-py3-none-any.whl afterstate-0.1.0.dev0.tar.gz python_package_tests.py reset-clean.json harbor_admission_acceptance.py admission_acceptance.py inspect_acceptance.py inspect_overhead.py docker_fault.py local_task.py REVISION > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-distribution
@@ -276,6 +276,46 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  harbor-consumer:
+    name: Harbor consumer (3.12)
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distribution
+          path: ${{ runner.temp }}/afterstate-consumer
+      - name: Verify and install the wheel without a checkout
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          sha256sum --check SHA256SUMS
+          python -m venv "$RUNNER_TEMP/harbor-venv"
+          "$RUNNER_TEMP/harbor-venv/bin/python" -m pip install './afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
+          "$RUNNER_TEMP/harbor-venv/bin/python" -m pip check
+          docker --host "$DOCKER_HOST" pull python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7
+      - name: Verify real Harbor trials and disposal admission
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          "$RUNNER_TEMP/harbor-venv/bin/python" -I harbor_admission_acceptance.py \
+            --wheel "$PWD/afterstate-0.1.0.dev0-py3-none-any.whl" \
+            --work-dir "$RUNNER_TEMP/harbor-admission-acceptance" \
+            --output "$PWD/harbor-admission.json" --forbid-root "$GITHUB_WORKSPACE" \
+            > "$RUNNER_TEMP/harbor-admission-private.log" 2>&1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harbor-consumer-3.12
+          path: |
+            ${{ runner.temp }}/afterstate-consumer/harbor-admission.json
+            ${{ runner.temp }}/afterstate-consumer/REVISION
+          if-no-files-found: error
+          retention-days: 7
+
   framework:
     name: Framework (${{ matrix.platform }})
     strategy:
@@ -330,7 +370,7 @@ jobs:
   required:
     name: Required checks
     if: always()
-    needs: [policy, unit, clone, docker, quality, python-consumer, inspect-consumer, framework]
+    needs: [policy, unit, clone, docker, quality, python-consumer, inspect-consumer, harbor-consumer, framework]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -343,6 +383,7 @@ jobs:
           QUALITY: ${{ needs.quality.result }}
           PYTHON_CONSUMER: ${{ needs.python-consumer.result }}
           INSPECT_CONSUMER: ${{ needs.inspect-consumer.result }}
+          HARBOR_CONSUMER: ${{ needs.harbor-consumer.result }}
           FRAMEWORK: ${{ needs.framework.result }}
         run: |
           test "$POLICY" = success
@@ -352,4 +393,5 @@ jobs:
           test "$QUALITY" = success
           test "$PYTHON_CONSUMER" = success
           test "$INSPECT_CONSUMER" = success
+          test "$HARBOR_CONSUMER" = success
           test "$FRAMEWORK" = success
