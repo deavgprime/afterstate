@@ -6,6 +6,12 @@ Afterstate creates owned test markers, performs a lifecycle operation, and repor
 
 The result depends on the contract. Retaining state during resume is expected. Replaying a deterministic stream can also be expected. Missing evidence, denied access and failed probes never count as successful removal.
 
+<p align="center">
+  <img src="docs/media/walkthrough.svg" alt="Afterstate: task results remain separate from audits and disposal admission; failed or unknown disposal holds the next task; owned recovery preserves the original outcome" width="100%">
+  <br>
+  <sub>A 106-second illustrative animation, not a test recording. <a href="docs/walkthrough.md">Text walkthrough</a> · <a href="docs/media/walkthrough-static.svg">Static overview</a> · <a href="docs/media/src/README.md">Sources</a>.</sub>
+</p>
+
 ## Quick start
 
 Build with Go 1.27 or later:

@@ -1,5 +1,9 @@
 # Recover after an interruption
 
+![Recovery validates ownership, removes owned resources and preserves unrelated peers](media/recovery.svg)
+
+[Static recovery diagram](media/recovery-static.svg) · [Text walkthrough](walkthrough.md)
+
 A controller can stop before it records successful cleanup. The framework may already have returned a score, a container may still exist, or an allocation request may not have returned. Afterstate retains private ownership evidence so a separate process can verify or recover that run.
 
 Recovery removes validated owned resources. It does not resume an evaluation, reconstruct a missing score, reopen admission or turn the original failure into success.
