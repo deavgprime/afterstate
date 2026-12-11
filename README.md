@@ -72,6 +72,15 @@ See the [delivery plan](docs/delivery-plan.md) for issue scope and review order.
 
 The [lab challenge matrix](docs/lab-challenges.md) maps reported lifecycle problems to required reproductions, expected verdicts and remaining limits.
 
+## Documentation
+
+- [Start here](docs/README.md): choose the integration and evidence relevant to your project.
+- [Quickstart](docs/quickstart.md): evaluate a report or run the local Inspect and Harbor examples.
+- [How it works](docs/design.md): task results, lifecycle audits and disposal admission.
+- [Adopting safely](docs/adoption-safety.md): trust, permissions, privacy and failure behavior.
+- [Recover after an interruption](docs/crash-recovery.md) and [troubleshooting](docs/troubleshooting.md).
+- [Reference map](docs/reference.md), [compatibility](docs/compatibility.md), and [safety and privacy](docs/security.md).
+
 ## Development
 
 ```sh
