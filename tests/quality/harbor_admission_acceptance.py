@@ -6,6 +6,7 @@ import base64
 import hashlib
 import importlib.metadata
 import json
+import os
 import re
 import subprocess
 import sys
@@ -14,13 +15,18 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from afterstate import _harbor_provider
+from afterstate import _harbor_provider, _process
 from afterstate._runtime import OWNER_LABEL, SAMPLE_LABEL, RuntimeFailure
 from afterstate.harbor import evaluate_async
 from afterstate.live import snapshot
 from afterstate.recovery import recover, verify
 from harbor.agents.base import BaseAgent
-from harbor.models.trial.config import AgentConfig, EnvironmentConfig, TaskConfig, TrialConfig
+from harbor.models.trial.config import (
+    AgentConfig,
+    EnvironmentConfig,
+    TaskConfig,
+    TrialConfig,
+)
 from harbor.trial.hooks import TrialEvent
 
 IMAGE = "python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7"
@@ -36,6 +42,8 @@ CASES = (
     "cancel-stop",
     "cancel-upload",
     "cancel-download",
+    "cancel-upload-inflight",
+    "cancel-download-inflight",
     "swapped-result",
     "lost-create-response",
 )
@@ -63,15 +71,20 @@ def installed_origin(forbidden):
     for name, module in tuple(sys.modules.items()):
         if name == "afterstate" or name.startswith("afterstate."):
             origin = Path(module.__file__).resolve()
-            require(origin in files, "package module is outside installed distribution files")
             require(
-                not any(origin.is_relative_to(root) for root in forbidden), "source import detected"
+                origin in files,
+                "package module is outside installed distribution files",
+            )
+            require(
+                not any(origin.is_relative_to(root) for root in forbidden),
+                "source import detected",
             )
     direct = json.loads(distribution.read_text("direct_url.json") or "{}")
     require(not direct.get("dir_info", {}).get("editable"), "editable install detected")
     wheel_digest = direct.get("archive_info", {}).get("hashes", {}).get("sha256", "")
     require(
-        re.fullmatch("[a-f0-9]{64}", wheel_digest) is not None, "wheel provenance digest is missing"
+        re.fullmatch("[a-f0-9]{64}", wheel_digest) is not None,
+        "wheel provenance digest is missing",
     )
     for path in (Path.cwd().resolve(), Path(__file__).resolve()):
         require(
@@ -147,15 +160,19 @@ class Agent(BaseAgent):
         STATE["agent"].append(environment.context_id)
         if STATE["case"] == "step-error" and instruction == "prepare":
             raise TimeoutError("controlled step timeout")
-        if STATE["case"] in ("cancel-upload", "cancel-download"):
+        if STATE["case"].startswith(("cancel-upload", "cancel-download")):
             with tempfile.TemporaryDirectory() as directory:
                 target = Path(directory) / "payload"
-                target.write_text("transfer control")
+                target.write_bytes(b"x" * (1024 * 1024))
+                prepared = await environment.exec(
+                    "dd if=/dev/zero of=/tmp/download-control bs=1048576 count=1"
+                )
+                assert prepared.return_code == 0
                 STATE["transfer_pending"] = True
-                if STATE["case"] == "cancel-upload":
+                if STATE["case"].startswith("cancel-upload"):
                     await environment.upload_file(target, "/tmp/transfer-control")
                 else:
-                    await environment.download_file("/staging", target)
+                    await environment.download_file("/tmp/download-control", target)
         if STATE["case"] == "cancel-exec":
             STATE["event"].set()
             await environment.exec("sleep 30")
@@ -284,6 +301,67 @@ async def scenario(root, case):
     original_capture = _harbor_provider.capture
 
     async def controlled_capture(args, *positional, **kwargs):
+        if STATE.get("transfer_pending") and args[3:4] == ["cp"] and case.endswith("-inflight"):
+            real_popen, real_read, real_write = (
+                _process.subprocess.Popen,
+                _process._read,
+                _process._write,
+            )
+            process = None
+
+            def opened(*args, **kwargs):
+                nonlocal process
+                process = real_popen(*args, **kwargs)
+                return process
+
+            # Hold after a real pipe write/read while Docker cp is still alive.
+            # Cancellation must settle that direct child before the trial returns.
+            async def pause():
+                assert process.poll() is None, "copy child must still be running"
+                STATE["transfer_pending"] = False
+                STATE["event"].set()
+                try:
+                    await asyncio.wait_for(asyncio.Event().wait(), timeout=5)
+                except asyncio.CancelledError:
+                    STATE["transfer_interrupted"] = True
+                    raise
+
+            async def write(fd, payload):
+                if case == "cancel-upload-inflight":
+                    while True:
+                        try:
+                            count = os.write(fd, payload[:4096])
+                            break
+                        except BlockingIOError:
+                            await _process._ready(fd, writing=True)
+                    assert count > 0
+                    await pause()
+                else:
+                    await real_write(fd, payload)
+
+            async def read(fd, limit, *, retain):
+                if case == "cancel-download-inflight" and fd == process.stdout.fileno():
+                    while True:
+                        try:
+                            data = os.read(fd, 4096)
+                            break
+                        except BlockingIOError:
+                            await _process._ready(fd)
+                    assert data, "download must make progress before cancellation"
+                    await pause()
+                return await real_read(fd, limit, retain=retain)
+
+            try:
+                with (
+                    patch.object(_process.subprocess, "Popen", side_effect=opened),
+                    patch.object(_process, "_read", side_effect=read),
+                    patch.object(_process, "_write", side_effect=write),
+                ):
+                    return await original_capture(args, *positional, **kwargs)
+            finally:
+                STATE["transfer_child_reaped"] = (
+                    process is not None and process.returncode is not None
+                )
         output = await original_capture(args, *positional, **kwargs)
         # Cancel after real copy completion but before the fenced call returns.
         # In-flight child cancellation requires a separate transport control.
@@ -318,8 +396,10 @@ async def scenario(root, case):
                 cancel_task.cancel()
             await asyncio.gather(cancel_task, return_exceptions=True)
     assert (raised is not None) == (expected_error is not None), (case, raised)
-    if case in ("cancel-upload", "cancel-download"):
+    if case.startswith(("cancel-upload", "cancel-download")):
         assert STATE.get("transfer_interrupted"), "transfer handoff was not interrupted"
+        if case.endswith("-inflight"):
+            assert STATE.get("transfer_child_reaped"), "copy child was not reaped"
     expected = 2 if case == "clean" else 1
     assert len(STATE["constructed"]) == expected, (case, STATE)
     admitted_ids = set(STATE["constructed"])
@@ -339,11 +419,17 @@ async def scenario(root, case):
             assert STATE["setup"].count(item.id) == 1
             assert STATE["agent"].count(item.id) == 1
     else:
-        assert snapshot(root / "run")["phase"] == "quarantined", (case, snapshot(root / "run"))
+        assert snapshot(root / "run")["phase"] == "quarantined", (
+            case,
+            snapshot(root / "run"),
+        )
         if result:
             assert not result.complete
     if result and case != "lost-create-response":
-        assert result.trials[0].verifier_result.rewards == {"reward": 7.0}, (case, result.trials[0])
+        assert result.trials[0].verifier_result.rewards == {"reward": 7.0}, (
+            case,
+            result.trials[0],
+        )
     if case == "step-error":
         first = result.trials[0]
         assert first.exception_info is None
@@ -357,7 +443,12 @@ async def scenario(root, case):
     owner = json.loads(ledger)["identity"]["owner"]
     assert (
         docker(
-            "container", "ls", "--all", "--quiet", "--filter", "label=" + OWNER_LABEL + "=" + owner
+            "container",
+            "ls",
+            "--all",
+            "--quiet",
+            "--filter",
+            "label=" + OWNER_LABEL + "=" + owner,
         )
         == ""
     )
