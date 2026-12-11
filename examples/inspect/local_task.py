@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from afterstate.inspect import OwnedDocker, evaluate_async
+from afterstate.live import prometheus, snapshot
 from inspect_ai import Task
 from inspect_ai.dataset import Sample
 from inspect_ai.model import ModelOutput
@@ -45,6 +46,11 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--work-dir", required=True, type=Path)
+    parser.add_argument(
+        "--enforce-disposal",
+        action="store_true",
+        help="run serially and require verified disposal before staging the next sample",
+    )
     args = parser.parse_args()
     task = Task(
         name="local-arithmetic",
@@ -69,10 +75,15 @@ async def main():
         },
         docker=OwnedDocker(image=IMAGE),
         model="mockllm/model",
-        max_samples=2,
+        max_samples=1 if args.enforce_disposal else 2,
+        enforce_disposal=args.enforce_disposal,
     )
     print(json.dumps(result.summary, sort_keys=True))
-    return 0 if result.usable else 1
+    if args.enforce_disposal:
+        print(json.dumps({"admission": result.admission}, sort_keys=True))
+        print(prometheus(snapshot(args.work_dir)))
+    admitted = not args.enforce_disposal or result.admission["phase"] == "closed"
+    return 0 if result.usable and admitted else 1
 
 
 if __name__ == "__main__":

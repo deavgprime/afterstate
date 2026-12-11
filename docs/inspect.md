@@ -30,6 +30,31 @@ docker pull python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a
 
 Use a new private work directory for every run. `DOCKER_CONTEXT` and Docker TLS overrides must be unset. Both Inspect's Docker selection and the independently addressed engine must identify the same local Linux daemon. The library does not change Docker environment settings. The selected image must already be available and support the Linux guest binary and its probes.
 
+### Require disposal before the next sample
+
+The same example supports serial disposal admission:
+
+```sh
+"$consumer_dir/venv/bin/python" local_task.py --enforce-disposal \
+  --binary /absolute/path/to/afterstate \
+  --work-dir "$consumer_dir/admission-run"
+```
+
+This mode sets `max_samples=1` and `enforce_disposal=True`. Each sample uses a fresh container. The second sample is staged only after independent verification that the first sample's owned allocations are absent. The resume contract still checks retained markers at each solver boundary; it does not authorize container reuse.
+
+The example prints the audit summary, a separate admission summary, and fixed-label Prometheus metrics. A clean two-sample run ends in `closed` with two verified disposals. Failed or unknown disposal holds the next sample and leaves admission quarantined. Exit zero requires both an eligible final audit and closed admission; it is not a statement about task quality. Inspect's ordinary output and logs remain private and must not be scraped as a sanitized metrics endpoint.
+
+For live observations, use `afterstate.live.watch(work_dir)` from another process after the admission journal exists. Readers cannot authorize work. See [live state and recovery](live-admission.md) for polling gaps and reader-local metrics.
+
+After an interruption, verify or recover using the same private run directory and Docker configuration:
+
+```sh
+"$consumer_dir/venv/bin/python" -m afterstate.recovery verify "$consumer_dir/admission-run"
+"$consumer_dir/venv/bin/python" -m afterstate.recovery recover "$consumer_dir/admission-run"
+```
+
+Recovery refuses an active controller and never reopens admission or changes original scores. Keep the directory for recovery; start any subsequent evaluation in a new directory. The installed [admission controls](../tests/quality/admission_acceptance.py) separately exercise retained allocations, unknown observations, timeout and successor write failures. Those deliberate fault controls are test fixtures, not application integration hooks.
+
 ## Public interface
 
 ```python
