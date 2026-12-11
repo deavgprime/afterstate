@@ -55,6 +55,7 @@ python-package: build
 
 python-harbor:
 	PYTHONPATH=python/src $(PYTHON) tests/quality/harbor_provider_tests.py
+	PYTHONPATH=python/src $(PYTHON) tests/quality/harbor_preflight_tests.py
 
 python-inspect: build
 	PYTHONPATH=python/src $(PYTHON) tests/quality/inspect_consumer_tests.py
