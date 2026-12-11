@@ -300,6 +300,9 @@ jobs:
       - name: Inspect consumer contract tests
         if: matrix.platform == 'inspect'
         run: make python-inspect
+      - name: Harbor provider contract tests
+        if: matrix.platform == 'harbor'
+        run: make python-harbor
       - name: Build and exercise real framework environments
         env:
           PLATFORM: ${{ matrix.platform }}

@@ -2,7 +2,7 @@ GO ?= go
 PYTHON ?= python3
 GOLANGCI ?= golangci-lint
 
-.PHONY: build fmt vet lint test coverage fuzz schemas python python-package python-inspect integration clone quality tidy workflows cross-build reproducible platform-inspect platform-harbor
+.PHONY: build fmt vet lint test coverage fuzz schemas python python-package python-inspect python-harbor integration clone quality tidy workflows cross-build reproducible platform-inspect platform-harbor
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -o dist/afterstate ./cmd/afterstate
@@ -52,6 +52,9 @@ python: build
 python-package: build
 	$(PYTHON) -m build --no-isolation --wheel --sdist --outdir dist/python
 	$(PYTHON) tests/quality/python_package_tests.py --binary dist/afterstate --wheel dist/python/afterstate-0.1.0.dev0-py3-none-any.whl --sdist dist/python/afterstate-0.1.0.dev0.tar.gz --evidence examples/evidence/reset-clean.json
+
+python-harbor:
+	PYTHONPATH=python/src $(PYTHON) tests/quality/harbor_provider_tests.py
 
 python-inspect: build
 	PYTHONPATH=python/src $(PYTHON) tests/quality/inspect_consumer_tests.py
