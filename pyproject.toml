@@ -20,6 +20,7 @@ classifiers = [
 
 [project.optional-dependencies]
 inspect = ["inspect-ai==0.3.297"]
+harbor = ["harbor==0.28.0; python_version >= '3.12'"]
 
 [project.urls]
 Repository = "https://github.com/deavgprime/afterstate"
