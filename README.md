@@ -1,10 +1,12 @@
 # Afterstate
 
-Check whether an execution environment satisfies its declared reset or process-clone contract.
+Check declared environment lifecycle requirements and verify disposal between supported agent tasks.
 
-Afterstate creates owned test markers, performs a lifecycle operation, and reports what remains. It checks visible and hidden files, shared memory, message queues, an unlinked file descriptor, and a live helper service. A separate process-clone check detects repeated aligned blocks from a resident random generator.
+Afterstate provides a Go evaluator and owned probes for reset, resume and process-clone contracts. Its Python integrations preserve original task results while adding separate lifecycle evidence. Harbor trials and explicitly enabled serial Inspect admission hold subsequent work when disposal fails or cannot be verified. Recovery can remove validated owned resources without changing the original outcome.
 
-The result depends on the contract. Retaining state during resume is expected. Replaying a deterministic stream can also be expected. Missing evidence, denied access and failed probes never count as successful removal.
+**Status: initial development.** Install from source using the [quickstart](docs/quickstart.md). The Python package is marked alpha; these instructions build local artifacts and do not assume a published package or stable release. Framework support is limited to the [documented versions and local Docker configurations](docs/compatibility.md).
+
+Start with [how it works](docs/design.md), [a runnable Inspect task](docs/inspect.md#install-and-run), or [offline Harbor trials](docs/harbor.md#runnable-offline-example). Review [adoption safety](docs/adoption-safety.md) before integrating your own workloads.
 
 <p align="center">
   <img src="docs/media/walkthrough.svg" alt="Afterstate: task results remain separate from audits and disposal admission; failed or unknown disposal holds the next task; owned recovery preserves the original outcome" width="100%">
@@ -70,9 +72,9 @@ Stateful orchestration and probes currently require Linux amd64 or arm64. Offlin
 
 ## Limits
 
-Afterstate is a diagnostic tool, not a cleanup service, tenant-isolation certificate, entropy estimator or remote-attestation system. It checks owned fixtures in a specified scope. A destination-state pass does not prove disposal of every source backing object. Different random samples do not prove independent streams. Guest randomness does not establish how a separate inference service samples model responses.
+Afterstate checks declared evidence and manages disposal only within its supported owned lifecycle. It is not a general cleanup service, tenant-isolation certificate, entropy estimator or remote-attestation system. Probe results cover owned fixtures in a specified scope. A destination-state pass does not prove disposal of every source backing object. Different random samples do not prove independent streams. Guest randomness does not establish how a separate inference service samples model responses.
 
-Executable adapters are trusted code. Cloud-provider and framework integrations are unverified until their lifecycle operations are actually tested. Existing Docker conformance tests, Firecracker checks and checkpoint-randomness research are relevant prior art. The contribution here is a reusable, explicit contract and additional probe coverage, not a claim that the failure mechanisms are new.
+Executable adapters are trusted code. Framework compatibility is limited to the tested configurations listed above; cloud-provider integrations remain unverified. Existing Docker conformance tests, Firecracker checks and checkpoint-randomness research are relevant prior art. The contribution here is a reusable, explicit contract and additional probe coverage, not a claim that the failure mechanisms are new.
 
 See the [delivery plan](docs/delivery-plan.md) for issue scope and review order.
 
