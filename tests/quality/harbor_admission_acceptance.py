@@ -229,6 +229,9 @@ async def scenario(root, case):
         async def cancel():
             await STATE["event"].wait()
             await asyncio.sleep(0.15)
+            if case.endswith("-inflight"):
+                assert STATE["transfer_process"].poll() is None, "copy exited before cancellation"
+                STATE["transfer_live_at_cancel"] = True
             caller.cancel()
 
         cancel_task = asyncio.create_task(cancel())
@@ -318,6 +321,7 @@ async def scenario(root, case):
             # Cancellation must settle that direct child before the trial returns.
             async def pause():
                 assert process.poll() is None, "copy child must still be running"
+                STATE["transfer_process"] = process
                 STATE["transfer_pending"] = False
                 STATE["event"].set()
                 try:
@@ -400,6 +404,7 @@ async def scenario(root, case):
         assert STATE.get("transfer_interrupted"), "transfer handoff was not interrupted"
         if case.endswith("-inflight"):
             assert STATE.get("transfer_child_reaped"), "copy child was not reaped"
+            assert STATE.get("transfer_live_at_cancel"), "copy was not live at cancellation"
     expected = 2 if case == "clean" else 1
     assert len(STATE["constructed"]) == expected, (case, STATE)
     admitted_ids = set(STATE["constructed"])
