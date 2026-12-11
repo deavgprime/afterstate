@@ -32,7 +32,9 @@ jobs:
       - name: Verify generated documentation diagrams
         run: |
           git ls-files --error-unmatch docs/media/how-it-works.svg docs/media/how-it-works-static.svg docs/media/disposal-admission.svg docs/media/disposal-admission-static.svg docs/media/live-observation.svg docs/media/live-observation-static.svg docs/media/recovery.svg docs/media/recovery-static.svg
+          git ls-files --error-unmatch docs/media/walkthrough.svg docs/media/walkthrough-static.svg docs/media/timeline.json
           python3 docs/media/src/diagrams.py
+          python3 docs/media/src/walkthrough.py
           git diff --exit-code -- docs/media
 
   unit:
