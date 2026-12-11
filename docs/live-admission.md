@@ -100,3 +100,16 @@ instead of fabricating a duration. Each aggregate count and sum is bounded at
 2^30, and the unavailable counter saturates at the same limit. Older journals
 without timings omit these series. These measurements describe host-side calls;
 they do not establish guest quiescence or end-to-end scheduling latency.
+
+### Non-authoritative disposal observations
+
+`afterstate.observation.observe_disposal(absent=..., pending=0)` classifies supplied
+absence evidence using the same rule as the enforcing gate. It returns an
+immutable observation with `outcome` and `would_hold`. Only the exact boolean
+`True`, with no pending operations, is verified. Confirmed presence is failed;
+other absence values or unfinished operations produce an unknown decision.
+
+An observation performs no resource discovery, cleanup, journal update, or
+admission. It cannot be consumed as a gate permit. Callers remain responsible for
+the evidence they supply. Neither Inspect nor Harbor gains an observer scheduling
+mode from this helper.
