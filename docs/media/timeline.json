@@ -1,0 +1,51 @@
+{
+  "duration_seconds": 106,
+  "illustrative": true,
+  "scenes": [
+    {
+      "name": "title",
+      "start_seconds": 0,
+      "end_seconds": 7
+    },
+    {
+      "name": "problem",
+      "start_seconds": 7,
+      "end_seconds": 19
+    },
+    {
+      "name": "architecture",
+      "start_seconds": 19,
+      "end_seconds": 34
+    },
+    {
+      "name": "adoption",
+      "start_seconds": 34,
+      "end_seconds": 43
+    },
+    {
+      "name": "disposal-admission",
+      "start_seconds": 43,
+      "end_seconds": 58
+    },
+    {
+      "name": "recovery",
+      "start_seconds": 58,
+      "end_seconds": 74
+    },
+    {
+      "name": "live-observation",
+      "start_seconds": 74,
+      "end_seconds": 87
+    },
+    {
+      "name": "scope",
+      "start_seconds": 87,
+      "end_seconds": 99
+    },
+    {
+      "name": "next-step",
+      "start_seconds": 99,
+      "end_seconds": 106
+    }
+  ]
+}
