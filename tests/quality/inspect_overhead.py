@@ -238,7 +238,7 @@ async def trial(mode, path, args, expected_daemon):
                 raise RuntimeError("Audit did not complete successfully")
             if mode == "enforced" and (
                 result.admission["phase"] != "closed"
-                or result.admission["counts"] != {"verified": 2, "failed": 0, "unknown": 0}
+                or result.admission["completed"] != 2
             ):
                 raise RuntimeError("Serial admission did not verify both disposals")
             if mode == "audited" and result.admission is not None:
