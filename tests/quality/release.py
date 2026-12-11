@@ -3,10 +3,13 @@
 import argparse
 import fnmatch
 import hashlib
+import importlib.metadata
 import json
 import os
 import re
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
 from builds import build
@@ -134,6 +137,42 @@ def main():
     version = command(str(output / "afterstate-linux-amd64"), "version")
     if args.verify_tag and version != "afterstate " + args.verify_tag[1:]:
         raise RuntimeError("binary version and tag differ")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "build",
+            "--no-isolation",
+            "--wheel",
+            "--sdist",
+            "--outdir",
+            str(output),
+        ],
+        cwd=ROOT,
+        check=True,
+        timeout=180,
+    )
+    package_stem = project["name"].replace("-", "_") + "-" + project["version"]
+    wheel = output / (package_stem + "-py3-none-any.whl")
+    sdist = output / (package_stem + ".tar.gz")
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tests/quality/python_package_tests.py"),
+            "--binary",
+            str(output / "afterstate-linux-amd64"),
+            "--wheel",
+            str(wheel),
+            "--sdist",
+            str(sdist),
+            "--evidence",
+            str(ROOT / "examples/evidence/reset-clean.json"),
+        ],
+        cwd=ROOT,
+        check=True,
+        timeout=600,
+    )
     (output / "VERSION").write_text(version + "\n")
     (output / "LICENSE").write_bytes((ROOT / "LICENSE").read_bytes())
     manifest = {
@@ -141,6 +180,13 @@ def main():
         "version": version,
         "toolchain": command("go", "version"),
         "targets": TARGETS,
+        "python": {
+            "version": sys.version.split()[0],
+            "distribution": project["name"],
+            "package_version": project["version"],
+            "build": importlib.metadata.version("build"),
+            "hatchling": importlib.metadata.version("hatchling"),
+        },
         "cgo": False,
         "goamd64": "v1",
         "goarm64": "v8.0",
@@ -153,7 +199,7 @@ def main():
         for path in sorted(output.iterdir())
     ]
     (output / "SHA256SUMS").write_text("\n".join(checksums) + "\n")
-    print("Six release binaries, checksums, license, version and build inputs prepared.")
+    print("Six binaries, Python wheel and sdist, checksums and build inputs prepared.")
 
 
 if __name__ == "__main__":
