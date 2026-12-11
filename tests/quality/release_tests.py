@@ -117,6 +117,31 @@ class ReleaseTests(unittest.TestCase):
                 release.verify("v0.1.0", revision)
 
         check(responses, environment)
+        # Keep the aggregate green while independently withholding consumer evidence.
+        for name in (
+            "Python consumer (3.11)",
+            "Python consumer (3.12)",
+            "Inspect consumer (3.11)",
+            "Inspect consumer (3.12)",
+            "Harbor consumer (3.12)",
+            "Admission crash (inspect, 3.12)",
+            "Admission crash (harbor, 3.12)",
+        ):
+            for outcome in ("missing", "failure", "skipped", "cancelled", "in_progress"):
+                with self.subTest(job=name, outcome=outcome):
+                    data = copy.deepcopy(responses)
+                    jobs = data[jobs_path]["jobs"]
+                    if outcome == "missing":
+                        data[jobs_path]["jobs"] = [job for job in jobs if job["name"] != name]
+                    else:
+                        for job in jobs:
+                            if job["name"] == name:
+                                if outcome == "in_progress":
+                                    job["status"] = outcome
+                                else:
+                                    job["conclusion"] = outcome
+                    with self.assertRaises(RuntimeError):
+                        check(data, environment)
         for case in (
             "main-advanced",
             "unprotected-main",

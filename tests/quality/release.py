@@ -27,6 +27,13 @@ REQUIRED = {
     "Process clone",
     "Framework (inspect)",
     "Framework (harbor)",
+    "Python consumer (3.11)",
+    "Python consumer (3.12)",
+    "Inspect consumer (3.11)",
+    "Inspect consumer (3.12)",
+    "Harbor consumer (3.12)",
+    "Admission crash (inspect, 3.12)",
+    "Admission crash (harbor, 3.12)",
     "Required checks",
 }
 
