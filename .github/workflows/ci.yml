@@ -248,6 +248,9 @@ jobs:
           "$RUNNER_TEMP/inspect-venv/bin/python" -I local_task.py \
             --binary "$PWD/afterstate" --work-dir "$RUNNER_TEMP/inspect-example" \
             > "$RUNNER_TEMP/inspect-example-private.log" 2>&1
+          "$RUNNER_TEMP/inspect-venv/bin/python" -I local_task.py --enforce-disposal \
+            --binary "$PWD/afterstate" --work-dir "$RUNNER_TEMP/inspect-admission-example" \
+            > "$RUNNER_TEMP/inspect-admission-example-private.log" 2>&1
       - name: Verify installed disposal admission controls
         working-directory: ${{ runner.temp }}/afterstate-consumer
         run: |
