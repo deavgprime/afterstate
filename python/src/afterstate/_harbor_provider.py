@@ -15,7 +15,6 @@ from harbor.environments.options import EnvironmentOptions
 from harbor.models.task.config import NetworkMode
 from harbor.utils.path_filter import filter_paths_by_patterns
 
-from ._admission import Held
 from ._harbor_transfer import LIMIT, pack, unpack
 from ._process import capture
 from ._runtime import (
@@ -247,9 +246,10 @@ class OwnedEnvironment(BaseEnvironment):
                 survivors = await runtime._survivors()
                 return None if runtime.uncertain else not survivors
 
-            self.disposal = await gate.verify(verify_absence) is True
+            observed = await gate.verify(verify_absence)
+            self.disposal = observed is True
             if not self.disposal:
-                raise Held("admission_held")
+                await gate.disposed(permit, absent=observed)
         except BaseException:
             self.disposal = False
             await gate.hold("disposal_unknown")

@@ -146,6 +146,30 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.gate.state["phase"], "ready")
         self.assertEqual(self.docker.removed, ["a" * 64])
 
+    async def test_confirmed_survivor_is_failed_not_unknown(self):
+        await self.environment.start(False)
+        with patch("afterstate._harbor_provider._command", new=AsyncMock(return_value=b"")):
+            with self.assertRaises(Held):
+                await self.environment.stop(True)
+        state = self.gate.state
+        self.assertEqual(state["reason"], "disposal_failed")
+        self.assertEqual(state["counts"], {"verified": 0, "failed": 1, "unknown": 0})
+        for kind in ("boundary_decision", "verification"):
+            self.assertEqual(state["timings"][kind]["failed"]["count"], 1)
+        with self.assertRaises(Held):
+            await self.gate.reserve(2)
+
+    async def test_failed_absence_query_remains_unknown(self):
+        await self.environment.start(False)
+        with patch.object(
+            self.runtime, "_survivors", new=AsyncMock(side_effect=RuntimeFailure("query_failed"))
+        ):
+            with self.assertRaises(RuntimeFailure):
+                await self.environment.stop(True)
+        state = self.gate.state
+        self.assertEqual(state["reason"], "disposal_unknown")
+        self.assertEqual(state["counts"], {"verified": 0, "failed": 0, "unknown": 1})
+
     async def test_cancelled_start_joins_late_creation_before_return(self):
         self.delay = 0.05
         task = asyncio.create_task(self.environment.start(False))

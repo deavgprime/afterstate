@@ -256,13 +256,6 @@ async def scenario(root, case):
             return await original_upload(source_dir, target_dir)
 
         env.upload_dir = upload
-        if case == "retained":
-
-            async def retained():
-                await env._binding.gate.begin_disposal(env._binding.permit)
-                env.disposal = False
-
-            env._stop = retained
         if case == "unknown":
             original = env._binding.runtime._survivors
             calls = 0
@@ -315,6 +308,9 @@ async def scenario(root, case):
     original_command = _harbor_provider._command
 
     async def controlled_command(snapshot, *args, **kwargs):
+        if case == "retained" and args[:2] == ("container", "rm"):
+            STATE["retained_remove"] = True
+            return b""
         output = await original_command(snapshot, *args, **kwargs)
         if case == "lost-create-response" and args[:2] == ("container", "create"):
             raise RuntimeFailure("controlled_lost_create_response")
@@ -450,6 +446,12 @@ async def scenario(root, case):
         )
         if result:
             assert not result.complete
+    if case == "retained":
+        assert STATE.get("retained_remove")
+        assert final["reason"] == "disposal_failed"
+        assert final["counts"] == {"verified": 0, "failed": 1, "unknown": 0}
+        for kind in ("boundary_decision", "verification"):
+            assert final["timings"][kind]["failed"]["count"] == 1
     if result and case != "lost-create-response":
         assert result.trials[0].verifier_result.rewards == {"reward": 7.0}, (
             case,
