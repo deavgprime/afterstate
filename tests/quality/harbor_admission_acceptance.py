@@ -288,6 +288,7 @@ async def scenario(root, case):
         # Cancel after real copy completion but before the fenced call returns.
         # In-flight child cancellation requires a separate transport control.
         if STATE.get("transfer_pending") and args[3:4] == ["cp"]:
+            assert output[0] == 0, "copy must succeed before cancellation injection"
             STATE["transfer_pending"] = False
             STATE["event"].set()
             await asyncio.sleep(0.4)
