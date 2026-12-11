@@ -162,8 +162,10 @@ jobs:
           cp dist/afterstate tests/quality/python_package_tests.py examples/evidence/reset-clean.json dist/python-consumer/
           cp tests/quality/recovery_measurement_acceptance.py tests/quality/harbor_write_acceptance.py tests/quality/crash_control.py tests/quality/inspect_crash_acceptance.py tests/quality/harbor_crash_acceptance.py tests/quality/disposal_observer_acceptance.py tests/quality/harbor_admission_acceptance.py tests/quality/admission_acceptance.py tests/quality/inspect_acceptance.py tests/quality/inspect_overhead.py tests/fixtures/inspect-consumer/docker_fault.py examples/inspect/local_task.py dist/python-consumer/
           git rev-parse HEAD > dist/python-consumer/REVISION
+          cp -R examples/harbor dist/python-consumer/harbor-example
           cd dist/python-consumer
           sha256sum afterstate afterstate-0.1.0.dev0-py3-none-any.whl afterstate-0.1.0.dev0.tar.gz python_package_tests.py reset-clean.json recovery_measurement_acceptance.py harbor_write_acceptance.py crash_control.py inspect_crash_acceptance.py harbor_crash_acceptance.py disposal_observer_acceptance.py harbor_admission_acceptance.py admission_acceptance.py inspect_acceptance.py inspect_overhead.py docker_fault.py local_task.py REVISION > SHA256SUMS
+          sha256sum harbor-example/local_trials.py harbor-example/task/instruction.md harbor-example/task/task.toml harbor-example/task/environment/orders.csv harbor-example/task/solution/solve.sh harbor-example/task/tests/test.sh >> SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-distribution
@@ -387,6 +389,12 @@ jobs:
             --work-dir "$RUNNER_TEMP/harbor-write-acceptance" \
             --output "$PWD/harbor-write.json" --forbid-root "$GITHUB_WORKSPACE" \
             > "$RUNNER_TEMP/harbor-write-private.log" 2>&1
+      - name: Run the copied offline Harbor example
+        working-directory: ${{ runner.temp }}/afterstate-consumer
+        run: |
+          "$RUNNER_TEMP/harbor-venv/bin/python" -I harbor-example/local_trials.py \
+            --work-dir "$RUNNER_TEMP/harbor-example-run" \
+            > "$RUNNER_TEMP/harbor-example-private.log" 2>&1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: harbor-consumer-3.12
