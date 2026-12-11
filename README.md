@@ -70,6 +70,10 @@ JSON is the authoritative format. `--format junit` and `--format sarif` provide 
 
 Stateful orchestration and probes currently require Linux amd64 or arm64. Offline evaluation and report conversion target Linux, macOS and Windows. A compiled target is not a native test result. See the [compatibility matrix](docs/compatibility.md) and [external platform validation](docs/platform-validation.md).
 
+## Security and verification
+
+The default Docker runner operates only on containers and volumes it creates, and Afterstate sends no telemetry ([safety and privacy](docs/security.md)). Published software release assets carry build provenance attestations that can be checked with `gh attestation verify` ([RELEASING.md](https://github.com/haawklabs/afterstate/blob/main/RELEASING.md)). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## Limits
 
 Afterstate checks declared evidence and manages disposal only within its supported owned lifecycle. It is not a general cleanup service, tenant-isolation certificate, entropy estimator or remote-attestation system. Probe results cover owned fixtures in a specified scope. A destination-state pass does not prove disposal of every source backing object. Different random samples do not prove independent streams. Guest randomness does not establish how a separate inference service samples model responses.
