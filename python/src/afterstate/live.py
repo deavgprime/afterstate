@@ -4,24 +4,10 @@ import asyncio
 import os
 from pathlib import Path
 
+from ._admission import REASONS
 from ._journal import LIMIT, JournalError, _directory, _private, decode
 
 PHASES = ("ready", "reserved", "active", "checking", "quarantined", "closed")
-REASONS = (
-    "initial",
-    "allocation_pending",
-    "allocation_invalid",
-    "admitted",
-    "disposal_pending",
-    "disposal_verified",
-    "disposal_unverified",
-    "disposal_failed",
-    "disposal_unknown",
-    "operation_uncertain",
-    "interrupted",
-    "callback_failed",
-    "finished",
-)
 
 
 def snapshot(work_dir):
@@ -46,7 +32,29 @@ def snapshot(work_dir):
         if (
             document.get("version") != "afterstate-runtime/v1"
             or set(state)
-            != {"phase", "epoch", "ordinal", "generation", "permit", "reason", "sequence", "counts"}
+            not in (
+                {
+                    "phase",
+                    "epoch",
+                    "ordinal",
+                    "generation",
+                    "permit",
+                    "reason",
+                    "sequence",
+                    "counts",
+                },
+                {
+                    "phase",
+                    "epoch",
+                    "ordinal",
+                    "generation",
+                    "permit",
+                    "reason",
+                    "sequence",
+                    "counts",
+                    "reason_counts",
+                },
+            )
             or state["phase"] not in PHASES
             or state["reason"] not in REASONS
             or not isinstance(state["counts"], dict)
@@ -61,13 +69,17 @@ def snapshot(work_dir):
             )
         ):
             raise ValueError
-        return {
+        current = {
             "version": "afterstate/live/v1",
             "sequence": state["sequence"],
             "phase": state["phase"],
             "reason": state["reason"],
             "counts": state["counts"],
         }
+        if "reason_counts" in state:
+            current["reason_counts"] = state["reason_counts"]
+        _validate(current)
+        return current
     except (OSError, ValueError, TypeError, KeyError, AttributeError, JournalError):
         raise JournalError("live_state_unavailable") from None
     finally:
@@ -100,15 +112,14 @@ async def watch(work_dir, *, after=0, interval=0.25):
         await asyncio.sleep(interval)
 
 
-def prometheus(current):
-    """Render fixed-label gauges in Prometheus text exposition format.
-
-    Phase gauges and disposal counters come from committed state, not polling counts.
-    No listener or network service is started.
-    """
+def _validate(current):
     if (
         not isinstance(current, dict)
-        or set(current) != {"version", "sequence", "phase", "reason", "counts"}
+        or set(current)
+        not in (
+            {"version", "sequence", "phase", "reason", "counts"},
+            {"version", "sequence", "phase", "reason", "counts", "reason_counts"},
+        )
         or current["version"] != "afterstate/live/v1"
         or current["phase"] not in PHASES
         or current["reason"] not in REASONS
@@ -122,6 +133,25 @@ def prometheus(current):
         or not 0 <= current["sequence"] <= 1 << 30
     ):
         raise ValueError("invalid live snapshot")
+    if "reason_counts" in current:
+        counts = current["reason_counts"]
+        if (
+            not isinstance(counts, dict)
+            or set(counts) != set(REASONS)
+            or any(type(value) is not int or not 0 <= value <= 1 << 30 for value in counts.values())
+            or counts["initial"] != 0
+            or sum(counts.values()) != current["sequence"]
+        ):
+            raise ValueError("invalid transition counts")
+
+
+def prometheus(current):
+    """Render fixed-label gauges in Prometheus text exposition format.
+
+    Phase gauges and disposal counters come from committed state, not polling counts.
+    No listener or network service is started.
+    """
+    _validate(current)
     lines = [
         "# HELP afterstate_admission_phase Latest observed allocation phase.",
         "# TYPE afterstate_admission_phase gauge",
@@ -143,4 +173,53 @@ def prometheus(current):
         f'afterstate_admission_outcomes_total{{outcome="{outcome}"}} {current["counts"][outcome]}'
         for outcome in ("verified", "failed", "unknown")
     )
+    if "reason_counts" in current:
+        lines += [
+            "# HELP afterstate_admission_transitions_total Committed transitions by reason for this run.",
+            "# TYPE afterstate_admission_transitions_total counter",
+        ]
+        lines.extend(
+            f'afterstate_admission_transitions_total{{reason="{reason}"}} {current["reason_counts"][reason]}'
+            for reason in REASONS
+        )
     return "\n".join(lines) + "\n"
+
+
+class ReaderMetrics:
+    """Count missed transitions for one watch stream with the same starting sequence.
+
+    Updates reject duplicate or regressed records. This fixed-size local counter
+    neither writes the admission journal nor reconstructs loss for other readers.
+    """
+
+    def __init__(self, *, after=0):
+        if type(after) is not int or not 0 <= after <= 1 << 30:
+            raise ValueError("invalid sequence")
+        self._sequence = after
+        self._skipped = 0
+
+    def update(self, event):
+        """Accept one increasing watch record, validating its reader-local gap."""
+        if not isinstance(event, dict) or "skipped" not in event:
+            raise ValueError("invalid watch record")
+        current = {key: value for key, value in event.items() if key != "skipped"}
+        _validate(current)
+        skipped = event["skipped"]
+        if (
+            type(skipped) is not int
+            or skipped < 0
+            or current["sequence"] <= self._sequence
+            or skipped != current["sequence"] - self._sequence - 1
+            or self._skipped + skipped > 1 << 30
+        ):
+            raise ValueError("invalid watch sequence")
+        self._sequence = current["sequence"]
+        self._skipped += skipped
+
+    def prometheus(self):
+        """Render this reader's counter without resource or reader labels."""
+        return (
+            "# HELP afterstate_reader_skipped_transitions_total Transitions missed by this watch reader.\n"
+            "# TYPE afterstate_reader_skipped_transitions_total counter\n"
+            f"afterstate_reader_skipped_transitions_total {self._skipped}\n"
+        )

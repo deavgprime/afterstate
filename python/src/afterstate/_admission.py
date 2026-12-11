@@ -7,6 +7,22 @@ from dataclasses import dataclass
 
 from ._journal import Journal
 
+REASONS = (
+    "initial",
+    "allocation_pending",
+    "allocation_invalid",
+    "admitted",
+    "disposal_pending",
+    "disposal_verified",
+    "disposal_unverified",
+    "disposal_failed",
+    "disposal_unknown",
+    "operation_uncertain",
+    "interrupted",
+    "callback_failed",
+    "finished",
+)
+
 
 class Held(RuntimeError):
     """Admission is unavailable; the diagnostic never contains caller data."""
@@ -49,6 +65,7 @@ class Gate:
                     "reason": "initial",
                     "sequence": 0,
                     "counts": {"verified": 0, "failed": 0, "unknown": 0},
+                    "reason_counts": {reason: 0 for reason in REASONS},
                 },
             )
         )
@@ -61,6 +78,7 @@ class Gate:
         state = self.state
         state.update(changes)
         state["sequence"] += 1
+        state["reason_counts"][state["reason"]] += 1
         if changes.get("reason") == "disposal_verified":
             state["counts"]["verified"] += 1
         elif changes.get("phase") == "quarantined":

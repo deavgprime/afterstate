@@ -22,7 +22,20 @@ Execution and file methods check the current lease. Interactive shell and editor
 
 `afterstate.live.snapshot(work_dir)` reads a sanitized committed snapshot without acquiring the controller's lifetime lock. `afterstate.live.watch(work_dir, after=0)` yields updated snapshots with a `skipped` count when transitions occurred between reads. This is bounded state polling, not a lossless event log. Slow or disconnected readers cannot change decisions or delay cleanup.
 
-Snapshots distinguish verified disposal, confirmed surviving allocations and unknown observations. Disposal outcome counters are committed by the controller rather than inferred by the reader. `afterstate.live.prometheus(snapshot)` produces text exposition with fixed phase and outcome labels. It starts no network listener and includes no sample IDs, environment IDs, paths or task content. Counters describe one run and reset for a new run.
+Snapshots distinguish verified disposal, confirmed surviving allocations and unknown observations. Disposal outcome counters are committed by the controller rather than inferred by the reader. `afterstate.live.prometheus(snapshot)` produces text exposition with fixed phase, outcome and transition-reason labels. It starts no network listener and includes no sample IDs, environment IDs, paths or task content. Counters describe one run and reset for a new run.
+
+New journals also count each committed state transition by its fixed reason. Initial state is sequence zero and does not count as a transition. Repeated reads and no-op holds do not increment these counters. Older journals without this history omit the transition series instead of reporting invented zeros.
+
+`ReaderMetrics(after=...)` counts transitions skipped by one watcher. Use the same starting sequence for the watcher and reader. It rejects duplicate, regressed or inconsistent records and retains only two bounded counters. Its metric is reader-local, not a global event-loss total. A new reader starts a new counter, and no resource identifiers appear as labels.
+
+```python
+from afterstate.live import ReaderMetrics, watch
+
+reader = ReaderMetrics(after=0)
+async for event in watch(work_dir, after=0):
+    reader.update(event)
+    gap_metrics_text = reader.prometheus()
+```
 
 The final verified idle slot is retired as `closed`. A quarantined run stays quarantined after emergency cleanup. Live state never authorizes work, establishes final audit eligibility, or replaces the original framework result.
 
