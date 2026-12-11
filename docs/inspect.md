@@ -15,7 +15,7 @@ dist/build-venv/bin/python -m pip install build==1.6.1 hatchling==1.33.0
 dist/build-venv/bin/python -m build --no-isolation --wheel --outdir dist/python
 consumer_dir=$(mktemp -d)
 python3 -m venv "$consumer_dir/venv"
-"$consumer_dir/venv/bin/python" -m pip install 'dist/python/afterstate-0.1.0.dev0-py3-none-any.whl[inspect]'
+"$consumer_dir/venv/bin/python" -m pip install 'dist/python/haawklabs_afterstate-0.1.0.dev0-py3-none-any.whl[inspect]'
 ```
 
 Copy [the ordinary example](../examples/inspect/local_task.py) into another project. It doubles two integers in Docker, scores their answers and checks that its owned file markers survive the solver. It uses Inspect's mock model without model or cloud API calls. Pull the pinned image before execution:

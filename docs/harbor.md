@@ -7,7 +7,7 @@
 Build the wheel as described in [Python installation](python.md). Install it into a Python 3.12 environment with its pinned optional dependency:
 
 ```sh
-python -m pip install './dist/python/afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
+python -m pip install './dist/python/haawklabs_afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
 ```
 
 The adapter supports Harbor 0.28.0 on Linux with a local Docker daemon. Pull the selected digest-pinned image before running. It does not require the Afterstate executable or a guest probe binary.
@@ -21,7 +21,7 @@ From a repository checkout after building the wheel:
 ```sh
 consumer_dir=$(mktemp -d)
 python3.12 -m venv "$consumer_dir/venv"
-"$consumer_dir/venv/bin/python" -m pip install './dist/python/afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
+"$consumer_dir/venv/bin/python" -m pip install './dist/python/haawklabs_afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
 cp -R examples/harbor "$consumer_dir/harbor"
 export DOCKER_HOST=unix:///var/run/docker.sock
 docker pull python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7

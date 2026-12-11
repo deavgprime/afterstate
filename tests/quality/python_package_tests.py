@@ -88,13 +88,13 @@ def inspect_wheel(wheel):
             if path.is_absolute() or ".." in path.parts:
                 raise AssertionError("unsafe wheel member")
             package = name.startswith("afterstate/") and path.suffix == ".py"
-            metadata = name.startswith("afterstate-0.1.0.dev0.dist-info/")
+            metadata = name.startswith("haawklabs_afterstate-0.1.0.dev0.dist-info/")
             if not (package or metadata):
                 raise AssertionError("unexpected wheel content")
             if any(part in {"tests", "examples", "__pycache__"} for part in path.parts):
                 raise AssertionError("fixture or generated content in wheel")
         metadata = BytesParser().parsebytes(archive.read(metadata_names[0]))
-        if metadata["Name"] != "afterstate" or metadata["Version"] != "0.1.0.dev0":
+        if metadata["Name"] != "haawklabs-afterstate" or metadata["Version"] != "0.1.0.dev0":
             raise AssertionError("incorrect distribution identity")
         if (
             sorted(metadata.get_all("Requires-Dist") or [])
@@ -119,7 +119,7 @@ def extract_sdist(sdist, destination):
                 path.is_absolute()
                 or ".." in path.parts
                 or member.name in seen
-                or path.parts[0] != "afterstate-0.1.0.dev0"
+                or path.parts[0] != "haawklabs_afterstate-0.1.0.dev0"
                 or not member.isfile()
                 or member.size > 1048576
             ):
@@ -140,7 +140,7 @@ def extract_sdist(sdist, destination):
             target = destination / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.extractfile(member).read())
-    return destination / "afterstate-0.1.0.dev0"
+    return destination / "haawklabs_afterstate-0.1.0.dev0"
 
 
 class InstalledClientTests(unittest.TestCase):
@@ -151,7 +151,7 @@ class InstalledClientTests(unittest.TestCase):
         from afterstate import AuditError, Client
 
         location = Path(afterstate.__file__).resolve()
-        distribution = importlib.metadata.distribution("afterstate")
+        distribution = importlib.metadata.distribution("haawklabs-afterstate")
         recorded = {Path(distribution.locate_file(f)).resolve() for f in distribution.files}
         assert location in recorded
         for installed in distribution.files:

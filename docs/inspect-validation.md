@@ -6,7 +6,7 @@ This is repository acceptance evidence, not evidence of external adoption or com
 
 ## Run from an external project
 
-Build and install a wheel containing the supported Inspect interface, following [the installation instructions](inspect.md). Use a fresh virtual environment with the pinned Inspect extra. Create a second fresh base environment and install the same wheel with `pip install --no-index --no-deps /absolute/artifacts/afterstate-0.1.0.dev0-py3-none-any.whl`. Do not install Inspect in that base environment. Copy these two files into a directory outside the source checkout:
+Build and install a wheel containing the supported Inspect interface, following [the installation instructions](inspect.md). Use a fresh virtual environment with the pinned Inspect extra. Create a second fresh base environment and install the same wheel with `pip install --no-index --no-deps /absolute/artifacts/haawklabs_afterstate-0.1.0.dev0-py3-none-any.whl`. Do not install Inspect in that base environment. Copy these two files into a directory outside the source checkout:
 
 - [inspect_acceptance.py](../tests/quality/inspect_acceptance.py)
 - [docker_fault.py](../tests/fixtures/inspect-consumer/docker_fault.py)

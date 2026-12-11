@@ -311,7 +311,7 @@ async def trial(mode, path, args, expected_daemon):
 
 
 def package_provenance():
-    distribution = importlib.metadata.distribution("afterstate")
+    distribution = importlib.metadata.distribution("haawklabs-afterstate")
     root = Path(distribution.locate_file("afterstate")).resolve()
     for module in (afterstate, afterstate.inspect):
         if not Path(module.__file__).resolve().is_relative_to(root):

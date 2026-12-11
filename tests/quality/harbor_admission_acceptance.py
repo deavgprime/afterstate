@@ -58,7 +58,7 @@ def require(condition, message):
 def installed_origin(forbidden):
     require(sys.flags.optimize == 0, "optimized Python disables acceptance assertions")
     require(sys.flags.isolated == 1, "run the copied harness with Python isolated mode")
-    distribution = importlib.metadata.distribution("afterstate")
+    distribution = importlib.metadata.distribution("haawklabs-afterstate")
     files = {Path(distribution.locate_file(item)).resolve() for item in distribution.files or []}
     for item in distribution.files or []:
         if item.hash:
