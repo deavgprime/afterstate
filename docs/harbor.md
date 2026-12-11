@@ -12,6 +12,38 @@ python -m pip install './dist/python/afterstate-0.1.0.dev0-py3-none-any.whl[harb
 
 The adapter supports Harbor 0.28.0 on Linux with a local Docker daemon. Pull the selected digest-pinned image before running. It does not require the Afterstate executable or a guest probe binary.
 
+### Runnable offline example
+
+Copy [the Harbor example directory](../examples/harbor/local_trials.py) and its `task` subdirectory into another project. The task aggregates product quantities from a small CSV file. Harbor's built-in oracle agent runs the supplied reference solution, and its verifier checks the computed result. This exercises actual agent execution, file transfers and verification without model credentials; it does not measure a model's ability to solve the task.
+
+From a repository checkout after building the wheel:
+
+```sh
+consumer_dir=$(mktemp -d)
+python3.12 -m venv "$consumer_dir/venv"
+"$consumer_dir/venv/bin/python" -m pip install './dist/python/afterstate-0.1.0.dev0-py3-none-any.whl[harbor]'
+cp -R examples/harbor "$consumer_dir/harbor"
+export DOCKER_HOST=unix:///var/run/docker.sock
+docker pull python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7
+"$consumer_dir/venv/bin/python" -I "$consumer_dir/harbor/local_trials.py" \
+  --work-dir "$consumer_dir/run"
+```
+
+Unset `DOCKER_CONTEXT` and Docker TLS overrides. The example runs two serial trials in fresh owned containers. Expected output includes `correct: 2`, `complete: true`, closed admission and two verified disposals, followed by fixed-label Prometheus metrics. Exit zero requires both correct task results and completed disposal admission. These remain separate decisions: a task can be wrong even when cleanup passes.
+
+Keep framework logs and the work directory private. For real-time observation, use `afterstate.live.watch(work_dir)` from a separate process after the journal exists; see [live state and recovery](live-admission.md). A snapshot is not permission to schedule work.
+
+If interrupted, use the same Docker configuration to verify or recover the run:
+
+```sh
+"$consumer_dir/venv/bin/python" -m afterstate.recovery verify "$consumer_dir/run"
+"$consumer_dir/venv/bin/python" -m afterstate.recovery recover "$consumer_dir/run"
+```
+
+Recovery refuses an active run, preserves original task outcomes and never reopens admission. Keep the directory until recovery finishes; use a new directory for the next evaluation. The separate [installed admission controls](../tests/quality/harbor_admission_acceptance.py) deliberately retain allocations or interrupt operations to verify that subsequent trials are held. Fault injection belongs in those owned test fixtures, not application hooks.
+
+### Configure your own trials
+
 ```python
 from pathlib import Path
 from afterstate.harbor import evaluate_async
