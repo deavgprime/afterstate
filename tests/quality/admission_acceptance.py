@@ -7,12 +7,13 @@ import hashlib
 import importlib.metadata
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
 
 from afterstate._inspect_gate import _PROVIDERS, Controller, _Fenced
-from afterstate._journal import JournalError
+from afterstate._journal import Journal, JournalError
 from afterstate.inspect import OwnedDocker, evaluate_async
 from afterstate.live import snapshot
 from afterstate.recovery import verify
@@ -25,7 +26,16 @@ from inspect_ai.util import sandbox
 from inspect_ai.util._sandbox.docker.docker import DockerSandboxEnvironment
 
 IMAGE = "python@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7"
-CASES = ("clean", "retained", "unknown", "ordinary-errors", "timeout")
+CASES = (
+    "clean",
+    "retained",
+    "unknown",
+    "ordinary-errors",
+    "timeout",
+    "binding-write",
+    "activation-write",
+    "reservation-write",
+)
 CONTRACT = {
     "version": "afterstate/v1",
     "operation": "resume",
@@ -126,6 +136,51 @@ async def scenario(args, name):
     async def cleanup(state):
         trace.append(("cleanup", state.sample_id))
 
+    injected, calls = [], []
+    original_update = Journal.update
+    original_call = _Fenced._call
+
+    async def track_call(self, operation):
+        calls.append(self._permit.ordinal)
+        return await original_call(self, operation)
+
+    def fail_update(self, state):
+        binding = (
+            name == "binding-write"
+            and "attempts" in state
+            and len(state["attempts"]) == 2
+            and len(self.state.get("attempts", [])) == 1
+        )
+        admission = state.get("ordinal") == 2 and (
+            (name == "activation-write" and state.get("phase") == "active")
+            or (name == "reservation-write" and state.get("phase") == "reserved")
+        )
+        if not injected and (binding or admission):
+            identity = json.loads((root / "journal.json").read_bytes())["identity"]
+            identifiers = (
+                subprocess.check_output(
+                    [
+                        "docker",
+                        "--host",
+                        "unix:///var/run/docker.sock",
+                        "container",
+                        "ls",
+                        "-aq",
+                        "--filter",
+                        "label=io.afterstate.runtime-owner=" + identity["owner"],
+                        "--filter",
+                        "label=io.afterstate.runtime-sample=" + identity["samples"][1]["token"],
+                    ],
+                    timeout=30,
+                )
+                .decode()
+                .split()
+            )
+            assert len(identifiers) == (0 if name == "reservation-write" else 1)
+            injected.append(name)
+            raise JournalError("injected_journal_write_failure")
+        return original_update(self, state)
+
     original_verify = Controller.verify_absence
     original_write = _Fenced.write_file
     original_cleanup = DockerSandboxEnvironment.sample_cleanup.__func__
@@ -161,6 +216,8 @@ async def scenario(args, name):
         fail_on_error=False,
     )
     with (
+        patch.object(Journal, "update", fail_update),
+        patch.object(_Fenced, "_call", track_call),
         patch.object(Controller, "verify_absence", observe),
         patch.object(_Fenced, "write_file", track),
         patch.object(DockerSandboxEnvironment, "sample_cleanup", classmethod(provider_cleanup)),
@@ -187,7 +244,18 @@ async def scenario(args, name):
     assert bool(result.usable) == admitted
     assert (2 in writes) == admitted
     assert (("solver", 2) in trace) == admitted
-    assert result.admission["phase"] == ("closed" if admitted else "quarantined")
+    phase = "closed" if admitted else "quarantined"
+    if name == "activation-write":
+        phase = "reserved"
+    elif name == "reservation-write":
+        phase = "ready"
+    assert result.admission["phase"] == phase
+    if name.endswith("-write"):
+        assert injected == [name] and 2 not in calls
+        assert sorted(sample.id for sample in result.logs[0].samples) == [1, 2]
+        successor = next(sample for sample in result.logs[0].samples if sample.id == 2)
+        assert successor.error is not None
+        assert "injected_journal_write_failure" in successor.error.message
     assert len(result.logs) == 1 and not result.logs[0].stats.model_usage
     first = next(sample for sample in result.logs[0].samples if sample.id == 1)
     if name != "timeout":
@@ -211,7 +279,7 @@ async def scenario(args, name):
         assert final["counts"] == {"verified": 2, "failed": 0, "unknown": 0}
     elif name == "retained":
         assert final["reason"] == "disposal_failed" and final["counts"]["failed"] == 1
-    else:
+    elif name not in {"activation-write", "reservation-write"}:
         assert final["counts"]["unknown"] == 1
     journal = (root / "journal.json").read_bytes()
     assert (await verify(root))["decision"] == "verified"
@@ -238,7 +306,27 @@ async def main():
     assert origin["wheel_sha256"] == hashlib.sha256(args.wheel.read_bytes()).hexdigest()
     args.work_dir.mkdir(mode=0o700)
     args.binary = args.binary.resolve()
-    results = [await scenario(args, case) for case in CASES]
+
+    def docker(*arguments):
+        return (
+            subprocess.check_output(
+                ["docker", "--host", "unix:///var/run/docker.sock", *arguments], timeout=30
+            )
+            .decode()
+            .strip()
+        )
+
+    peer = docker("container", "create", "--network", "none", IMAGE, "sleep", "infinity")
+    try:
+        docker("container", "start", peer)
+        results = []
+        for case in CASES:
+            current = await scenario(args, case)
+            assert docker("container", "inspect", "--format", "{{.State.Running}}", peer) == "true"
+            current["peer_preserved"] = True
+            results.append(current)
+    finally:
+        docker("container", "rm", "--force", peer)
     assert installed_origin([args.forbid_root.resolve()]) == origin
     args.output.write_text(
         json.dumps(
