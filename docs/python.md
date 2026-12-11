@@ -28,6 +28,12 @@ python3 -m venv "$consumer_dir/venv"
 
 These instructions use local artifacts. They do not require or imply a package-index publication. The wheel contains no Go binary or test fixture. Installing the base package does not install Inspect; the `inspect` extra adds its pinned dependency.
 
+## GitHub release artifacts
+
+The release workflow builds the wheel and source archive from the same clean revision as the Go binaries. It tests both Python artifacts in fresh consumer environments before generating checksums and build attestations. Development tags produce prereleases. Check the [releases page](https://github.com/haawklabs/afterstate/releases) for available releases; workflow support alone does not mean a release has been published.
+
+For a published release, download `SHA256SUMS`, the Python wheel, and the Go binary for your platform. Verify each downloaded asset against its checksum and GitHub build attestation before installing it. The wheel does not include the core executable. Configure `Client` with the absolute path to the independently installed executable. GitHub release downloads are separate from PyPI publication.
+
 ## Evaluate evidence
 
 ```python
