@@ -2,7 +2,8 @@
 // Node 22+. CHROMIUM selects a trusted local executable.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {readFileSync, writeFileSync, mkdtempSync, rmSync} from 'node:fs';
+import {readFileSync, writeFileSync, mkdtempSync} from 'node:fs';
+import {rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve, dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -88,5 +89,6 @@ try {
   if (encoder && encoder.exitCode === null) encoder.kill('SIGKILL');
   browser.kill('SIGKILL');
   await new Promise(accept => browser.exitCode !== null || browser.signalCode !== null ? accept() : browser.once('exit', accept));
-  rmSync(workspace, {recursive:true, force:true});
+  // Chromium helpers can briefly retain profile files after the parent exits.
+  await rm(workspace, {recursive:true, force:true, maxRetries:5, retryDelay:100});
 }
