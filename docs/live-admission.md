@@ -107,9 +107,17 @@ they do not establish guest quiescence or end-to-end scheduling latency.
 absence evidence using the same rule as the enforcing gate. It returns an
 immutable observation with `outcome` and `would_hold`. Only the exact boolean
 `True`, with no pending operations, is verified. Confirmed presence is failed;
-other absence values or unfinished operations produce an unknown decision.
+other absence values produce an unknown decision. Pending operations turn an
+otherwise verified observation into unknown; confirmed presence remains failed.
 
 An observation performs no resource discovery, cleanup, journal update, or
 admission. It cannot be consumed as a gate permit. Callers remain responsible for
 the evidence they supply. Neither Inspect nor Harbor gains an observer scheduling
 mode from this helper.
+
+The installed `disposal_observer_acceptance.py` control uses ordinary Inspect
+scheduling and deliberately retains the first container. It records would-hold
+while the second sample completes staging, setup, solving, scoring, and cleanup.
+It compares task outcomes with a clean run and removes its owned containers
+independently afterward. This is a non-enforcing test fixture, separate from both
+the enforcing integrations and the older audit-only path.
