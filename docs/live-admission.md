@@ -76,3 +76,27 @@ if current["phase"] == "quarantined":
 Read after the admission journal exists. Before initialization, a missing snapshot is unknown, not permission to start work. A watcher ends automatically on `closed`; cancel it explicitly when a quarantined run has finished. Keep recovery guidance private because it contains local paths and an owned environment reference. Export only normalized snapshots or fixed-label metrics.
 
 The durable gate is an internal adapter mechanism, not a general scheduler protocol. External schedulers can use the supported wrapper as their execution boundary and inspect its result. A metrics sample or snapshot must never be converted into a reusable permit.
+
+### Committed decision durations
+
+New admission journals include bounded duration aggregates. The Prometheus
+`afterstate_admission_duration_seconds` summary exports count and sum with fixed
+`operation` (`boundary_decision` or `verification`) and `outcome` (`verified`,
+`failed`, or `unknown`) labels. It does not estimate quantiles.
+
+A boundary timer starts after the checking transition is committed and ends
+immediately before the terminal decision is written. It includes disposal and
+verification, but excludes initial allocation, task execution, and the final
+journal write. Verification measures the adapter's absence query. Its outcome
+can differ from the boundary outcome: an absence query may succeed while another
+requirement prevents admission. Queries after quarantine are not part of a new
+admission decision and do not add measurements.
+
+Measurements become visible only with the committed decision. A crash during
+checking leaves no completed duration, and recovery does not reconstruct one.
+Repeated terminal calls do not count again. Invalid monotonic clock readings or
+aggregate capacity limits increment `afterstate_admission_timing_unavailable_total`
+instead of fabricating a duration. Each aggregate count and sum is bounded at
+2^30, and the unavailable counter saturates at the same limit. Older journals
+without timings omit these series. These measurements describe host-side calls;
+they do not establish guest quiescence or end-to-end scheduling latency.

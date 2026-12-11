@@ -4,6 +4,7 @@ import asyncio
 import os
 from pathlib import Path
 
+from . import _timing
 from ._admission import REASONS
 from ._journal import LIMIT, JournalError, _directory, _private, decode
 
@@ -31,30 +32,30 @@ def snapshot(work_dir):
         state = document["state"]
         if (
             document.get("version") != "afterstate-runtime/v1"
-            or set(state)
-            not in (
-                {
-                    "phase",
-                    "epoch",
-                    "ordinal",
-                    "generation",
-                    "permit",
-                    "reason",
-                    "sequence",
-                    "counts",
-                },
-                {
-                    "phase",
-                    "epoch",
-                    "ordinal",
-                    "generation",
-                    "permit",
-                    "reason",
-                    "sequence",
-                    "counts",
-                    "reason_counts",
-                },
-            )
+            or not {
+                "phase",
+                "epoch",
+                "ordinal",
+                "generation",
+                "permit",
+                "reason",
+                "sequence",
+                "counts",
+            }
+            <= set(state)
+            or not set(state)
+            <= {
+                "phase",
+                "epoch",
+                "ordinal",
+                "generation",
+                "permit",
+                "reason",
+                "sequence",
+                "counts",
+                "reason_counts",
+                "timings",
+            }
             or state["phase"] not in PHASES
             or state["reason"] not in REASONS
             or not isinstance(state["counts"], dict)
@@ -78,6 +79,8 @@ def snapshot(work_dir):
         }
         if "reason_counts" in state:
             current["reason_counts"] = state["reason_counts"]
+        if "timings" in state:
+            current["timings"] = state["timings"]
         _validate(current)
         return current
     except (OSError, ValueError, TypeError, KeyError, AttributeError, JournalError):
@@ -115,11 +118,9 @@ async def watch(work_dir, *, after=0, interval=0.25):
 def _validate(current):
     if (
         not isinstance(current, dict)
-        or set(current)
-        not in (
-            {"version", "sequence", "phase", "reason", "counts"},
-            {"version", "sequence", "phase", "reason", "counts", "reason_counts"},
-        )
+        or not {"version", "sequence", "phase", "reason", "counts"} <= set(current)
+        or not set(current)
+        <= {"version", "sequence", "phase", "reason", "counts", "reason_counts", "timings"}
         or current["version"] != "afterstate/live/v1"
         or current["phase"] not in PHASES
         or current["reason"] not in REASONS
@@ -133,6 +134,8 @@ def _validate(current):
         or not 0 <= current["sequence"] <= 1 << 30
     ):
         raise ValueError("invalid live snapshot")
+    if "timings" in current and not _timing.valid(current["timings"]):
+        raise ValueError("invalid timing statistics")
     if "reason_counts" in current:
         counts = current["reason_counts"]
         if (
@@ -182,6 +185,24 @@ def prometheus(current):
             f'afterstate_admission_transitions_total{{reason="{reason}"}} {current["reason_counts"][reason]}'
             for reason in REASONS
         )
+    if "timings" in current:
+        lines += [
+            "# HELP afterstate_admission_duration_seconds Completed timing samples included in committed decisions.",
+            "# TYPE afterstate_admission_duration_seconds summary",
+        ]
+        for kind in _timing.KINDS:
+            for outcome in _timing.OUTCOMES:
+                value = current["timings"][kind][outcome]
+                labels = f'operation="{kind}",outcome="{outcome}"'
+                lines += [
+                    f"afterstate_admission_duration_seconds_count{{{labels}}} {value['count']}",
+                    f"afterstate_admission_duration_seconds_sum{{{labels}}} {value['sum']}",
+                ]
+        lines += [
+            "# HELP afterstate_admission_timing_unavailable_total Timing samples omitted, capped at 1073741824.",
+            "# TYPE afterstate_admission_timing_unavailable_total counter",
+            f"afterstate_admission_timing_unavailable_total {current['timings']['unavailable']}",
+        ]
     return "\n".join(lines) + "\n"
 
 

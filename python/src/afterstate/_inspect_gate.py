@@ -205,7 +205,9 @@ class GatedDocker(DockerSandboxEnvironment):
             primary = error
         try:
             await super().sample_cleanup(task_name, config, record["environments"], interrupted)
-            absent = await controller.verify_absence(ordinal, record["identifier"])
+            absent = await controller.gate.verify(
+                lambda: controller.verify_absence(ordinal, record["identifier"])
+            )
             if primary is None and not interrupted:
                 await controller.gate.disposed(record["permit"], absent=absent)
                 record["disposed"] = True
