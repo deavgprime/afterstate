@@ -16,19 +16,13 @@ Inspect exposes all three when serial disposal enforcement is enabled. Harbor ex
 
 ## Supported framework lifecycle
 
-```mermaid
-flowchart TD
-    A[New private run directory] --> B[Record ownership and allocation intent]
-    B --> C[Allocate and bind a fresh owned container]
-    C --> D[Run task through the cooperating adapter]
-    D --> E[Finish tracked operations and dispose]
-    E --> F{Independent absence check}
-    F -->|Verified and decision committed| G{More tasks?}
-    G -->|Yes| B
-    G -->|No| H[Close admission]
-    F -->|Survivor or uncertainty| I[Quarantine and hold subsequent work]
-    I --> J[Owned recovery, original outcome preserved]
-```
+![Owned execution, disposal checks and separate task, audit and admission results](media/how-it-works.svg)
+
+[Static architecture](media/how-it-works-static.svg) · [Text walkthrough](walkthrough.md)
+
+![Verified disposal allows fresh replacement; failed or unknown disposal holds the next task](media/disposal-admission.svg)
+
+[Static disposal admission](media/disposal-admission-static.svg)
 
 This diagram shows the ordinary path. Allocation, callback, operation or journal failures can also prevent progress before disposal. A lost allocation response is uncertain even if a later inventory is empty: an unresolved operation is not proof of completed removal.
 
@@ -46,13 +40,9 @@ A verified boundary report covers only its declared requirements. It does not pr
 
 ## Observation does not control execution
 
-```mermaid
-flowchart LR
-    C[Controller] --> J[Private committed journals]
-    J --> R[Read-only snapshot reader]
-    R --> M[Normalized state and fixed-label metrics]
-    J --> V[Ownership-validated verification or recovery]
-```
+![Read-only observers poll committed state without authorizing execution](media/live-observation.svg)
+
+[Static observation](media/live-observation-static.svg) · [Observation details](live-admission.md)
 
 Live readers cannot authorize operations or hold the controller's lifetime lock. They poll current committed state. Sequence gaps identify missed transitions; they do not reconstruct a lossless history. Metrics describe one run, and reader gap metrics describe one reader.
 

@@ -2,6 +2,8 @@
 
 Afterstate checks declared lifecycle requirements. Its Harbor wrapper and explicitly enabled serial Inspect disposal admission hold the next task until the previous task's owned environment has been disposed of and independently checked. Inspect defaults to audit-only operation. Task results, audit results and admission decisions remain separate.
 
+[Watch the illustrative walkthrough](walkthrough.md), or use its [static overview](media/walkthrough-static.svg) and text alternative.
+
 ## Start here
 
 1. [Quickstart](quickstart.md): choose a local example and understand its result.
