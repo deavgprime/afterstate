@@ -207,6 +207,8 @@ async def scenario(root, case):
     root.mkdir(mode=0o700)
     STATE.clear()
     STATE.update(case=case, setup=[], agent=[], constructed=[], uploads=[], event=asyncio.Event())
+    STATE["cleanup_entered"] = asyncio.Event()
+    STATE["cleanup_release"] = asyncio.Event()
     task = fixture(root, case == "step-error")
     configs = [
         TrialConfig(
@@ -233,6 +235,14 @@ async def scenario(root, case):
                 assert STATE["transfer_process"].poll() is None, "copy exited before cancellation"
                 STATE["transfer_live_at_cancel"] = True
             caller.cancel()
+            if case.endswith("-inflight"):
+                try:
+                    await asyncio.wait_for(STATE["cleanup_entered"].wait(), timeout=15)
+                    assert STATE.get("transfer_interrupted")
+                    assert STATE.get("transfer_child_reaped")
+                    STATE["second_cancel_requested"] = caller.cancel()
+                finally:
+                    STATE["cleanup_release"].set()
 
         cancel_task = asyncio.create_task(cancel())
 
@@ -274,6 +284,15 @@ async def scenario(root, case):
                     raise ControlError("controlled hook failure")
 
             trial.add_hook(TrialEvent.START if case == "start-hook" else TrialEvent.END, hook)
+        if case.endswith("-inflight"):
+            original_stop = env._stop
+
+            async def held_cleanup():
+                STATE["cleanup_entered"].set()
+                await asyncio.wait_for(STATE["cleanup_release"].wait(), timeout=20)
+                await original_stop()
+
+            env._stop = held_cleanup
         if case == "cancel-stop":
             original = env._stop
 
@@ -403,6 +422,7 @@ async def scenario(root, case):
     if case.startswith(("cancel-upload", "cancel-download")):
         assert STATE.get("transfer_interrupted"), "transfer handoff was not interrupted"
         if case.endswith("-inflight"):
+            assert STATE.get("second_cancel_requested"), "second cancellation was not requested"
             assert STATE.get("transfer_child_reaped"), "copy child was not reaped"
             assert STATE.get("transfer_live_at_cancel"), "copy was not live at cancellation"
     expected = 2 if case == "clean" else 1
