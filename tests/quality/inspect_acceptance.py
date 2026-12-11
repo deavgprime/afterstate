@@ -55,7 +55,7 @@ assert importlib.util.find_spec("inspect_ai") is None
 from afterstate.inspect import recover
 
 def verify():
-    distribution = importlib.metadata.distribution("afterstate")
+    distribution = importlib.metadata.distribution("haawklabs-afterstate")
     assert distribution.version == "0.1.0.dev0"
     files = {Path(distribution.locate_file(item)).resolve() for item in distribution.files or []}
     for item in distribution.files or []:
@@ -99,7 +99,7 @@ def write_json(path, value):
 
 def installed_origin(forbidden):
     require(sys.flags.isolated == 1, "run the copied harness with Python isolated mode")
-    distribution = importlib.metadata.distribution("afterstate")
+    distribution = importlib.metadata.distribution("haawklabs-afterstate")
     files = {Path(distribution.locate_file(item)).resolve() for item in distribution.files or []}
     for item in distribution.files or []:
         if item.hash:
@@ -1085,7 +1085,7 @@ def main():
     artifact = {
         "schema": "afterstate/inspect-consumer-acceptance/v1",
         "status": "error",
-        "package_version": importlib.metadata.version("afterstate"),
+        "package_version": importlib.metadata.version("haawklabs-afterstate"),
         "inspect_version": importlib.metadata.version("inspect-ai"),
         "python_version": platform.python_version(),
         "platform": sys.platform,

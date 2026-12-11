@@ -265,7 +265,7 @@ def verify_install(expected):
         raise RuntimeError("Isolated non-optimized Python is required")
     assert importlib.util.find_spec("harbor") is None
     assert importlib.util.find_spec("inspect_ai") is None
-    distribution = importlib.metadata.distribution("afterstate")
+    distribution = importlib.metadata.distribution("haawklabs-afterstate")
     direct = json.loads(distribution.read_text("direct_url.json") or "{}")
     assert direct.get("archive_info", {}).get("hashes", {}).get("sha256") == expected
     assert not direct.get("dir_info", {}).get("editable")

@@ -17,7 +17,7 @@ export DOCKER_HOST=unix:///var/run/docker.sock
 unset DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH
 consumer_dir=$(mktemp -d)
 python3 -m venv "$consumer_dir/venv"
-"$consumer_dir/venv/bin/python" -m pip install '/absolute/path/to/afterstate-0.1.0.dev0-py3-none-any.whl[inspect]'
+"$consumer_dir/venv/bin/python" -m pip install '/absolute/path/to/haawklabs_afterstate-0.1.0.dev0-py3-none-any.whl[inspect]'
 cp tests/quality/inspect_overhead.py "$consumer_dir/measure.py"
 "$consumer_dir/venv/bin/python" -I "$consumer_dir/measure.py" \
   --binary /absolute/path/to/afterstate \

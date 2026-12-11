@@ -63,7 +63,7 @@ async def evaluate_async(
     try:
         version = importlib.metadata.version("inspect-ai")
     except importlib.metadata.PackageNotFoundError:
-        raise AuditError("install the afterstate[inspect] optional dependency") from None
+        raise AuditError("install the haawklabs-afterstate[inspect] optional dependency") from None
     if version != "0.3.297":
         raise AuditError("Inspect 0.3.297 is required")
     from ._inspect import evaluate

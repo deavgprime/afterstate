@@ -3,7 +3,7 @@ requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "afterstate"
+name = "haawklabs-afterstate"
 version = "0.1.0.dev0"
 description = "Validate supplied lifecycle evidence with the Afterstate core"
 readme = "docs/python.md"
