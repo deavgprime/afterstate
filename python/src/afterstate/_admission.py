@@ -5,6 +5,7 @@ import time
 import uuid
 from dataclasses import dataclass
 
+from . import _timing
 from ._journal import Journal
 
 REASONS = (
@@ -49,6 +50,8 @@ class Gate:
         self._deadline = 0.0
         self._pending = 0
         self._broken = False
+        self._boundary = None
+        self._verification = None
 
     @classmethod
     def create(cls, path, *, owner, daemon, contract):
@@ -66,6 +69,7 @@ class Gate:
                     "sequence": 0,
                     "counts": {"verified": 0, "failed": 0, "unknown": 0},
                     "reason_counts": {reason: 0 for reason in REASONS},
+                    "timings": _timing.empty(),
                 },
             )
         )
@@ -84,12 +88,36 @@ class Gate:
         elif changes.get("phase") == "quarantined":
             outcome = "failed" if changes.get("reason") == "disposal_failed" else "unknown"
             state["counts"][outcome] += 1
+        terminal = (
+            changes.get("reason") == "disposal_verified" or changes.get("phase") == "quarantined"
+        )
+        if terminal:
+            outcome = (
+                "verified"
+                if changes.get("reason") == "disposal_verified"
+                else "failed"
+                if changes.get("reason") == "disposal_failed"
+                else "unknown"
+            )
+            if self._boundary is not None:
+                _timing.add(
+                    state["timings"],
+                    "boundary_decision",
+                    outcome,
+                    _timing.elapsed(self._boundary[0]),
+                )
+            if self._verification is not None:
+                observed, seconds = self._verification
+                _timing.add(state["timings"], "verification", observed, seconds)
         try:
             self._journal.update(state)
         except BaseException:
             self._broken = True
             self._permit = None
             raise
+        if terminal:
+            self._boundary = None
+            self._verification = None
 
     def _check(self, permit, phase):
         if (
@@ -163,7 +191,22 @@ class Gate:
         async with self._lock:
             self._check(permit, "active")
             self._commit(phase="checking", reason="disposal_pending")
+            self._boundary = (_timing.clock(),)
             self._permit = None
+
+    async def verify(self, operation):
+        """Measure an absence query used by the current decision, without committing it."""
+        epoch = self.state["epoch"]
+        started = _timing.clock()
+        outcome = "unknown"
+        try:
+            result = await operation()
+            outcome = "verified" if result is True else "failed" if result is False else "unknown"
+            return result
+        finally:
+            state = self.state
+            if state["phase"] == "checking" and state["epoch"] == epoch:
+                self._verification = (outcome, _timing.elapsed(started))
 
     async def disposed(self, permit, *, absent):
         async with self._lock:

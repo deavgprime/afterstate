@@ -242,7 +242,12 @@ class OwnedEnvironment(BaseEnvironment):
                     await _command(
                         runtime._identity["docker"], "container", "rm", "-f", self._identifier
                     )
-            self.disposal = not await runtime._survivors() and not runtime.uncertain
+
+            async def verify_absence():
+                survivors = await runtime._survivors()
+                return None if runtime.uncertain else not survivors
+
+            self.disposal = await gate.verify(verify_absence) is True
             if not self.disposal:
                 raise Held("admission_held")
         except BaseException:
