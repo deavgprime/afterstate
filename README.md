@@ -72,9 +72,7 @@ Stateful orchestration and probes currently require Linux amd64 or arm64. Offlin
 
 ## Security and verification
 
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/haawklabs/afterstate/badge)](https://scorecard.dev/viewer/?uri=github.com/haawklabs/afterstate)
-
-The default Docker runner operates only on containers and volumes it creates, and Afterstate sends no telemetry ([safety and privacy](docs/security.md)). Release binaries carry build provenance attestations that can be checked with `gh attestation verify` ([RELEASING.md](https://github.com/haawklabs/afterstate/blob/main/RELEASING.md)). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+The default Docker runner operates only on containers and volumes it creates, and Afterstate sends no telemetry ([safety and privacy](docs/security.md)). Published software release assets carry build provenance attestations that can be checked with `gh attestation verify` ([RELEASING.md](https://github.com/haawklabs/afterstate/blob/main/RELEASING.md)). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Limits
 
