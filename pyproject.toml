@@ -23,9 +23,9 @@ inspect = ["inspect-ai==0.3.297"]
 harbor = ["harbor==0.28.0; python_version >= '3.12'"]
 
 [project.urls]
-Repository = "https://github.com/deavgprime/afterstate"
-Documentation = "https://github.com/deavgprime/afterstate/blob/main/docs/python.md"
-Issues = "https://github.com/deavgprime/afterstate/issues"
+Repository = "https://github.com/haawklabs/afterstate"
+Documentation = "https://github.com/haawklabs/afterstate/blob/main/docs/python.md"
+Issues = "https://github.com/haawklabs/afterstate/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["python/src/afterstate"]

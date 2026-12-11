@@ -4,8 +4,8 @@ package probe
 
 import (
 	"bytes"
-	"github.com/deavgprime/afterstate/audit"
-	"github.com/deavgprime/afterstate/internal/safefile"
+	"github.com/haawklabs/afterstate/audit"
+	"github.com/haawklabs/afterstate/internal/safefile"
 	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"

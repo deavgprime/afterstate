@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 )
 
 var ErrGuest = errors.New("guest probe failed")

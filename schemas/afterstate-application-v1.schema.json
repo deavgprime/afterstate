@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/deavgprime/afterstate/schemas/afterstate-application-v1.schema.json",
+  "$id": "https://github.com/haawklabs/afterstate/schemas/afterstate-application-v1.schema.json",
   "title": "Afterstate application record evidence and reports",
   "description": "Closed logical-record evidence. The Go evaluator additionally validates binding, fingerprint, status and count consistency.",
   "oneOf": [

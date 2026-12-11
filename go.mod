@@ -1,4 +1,4 @@
-module github.com/deavgprime/afterstate
+module github.com/haawklabs/afterstate
 
 go 1.27.0
 

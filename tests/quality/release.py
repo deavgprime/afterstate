@@ -85,7 +85,7 @@ def verify(tag, revision):
         raise RuntimeError("invalid release tag")
     repository = os.environ.get("GITHUB_REPOSITORY")
     if (
-        repository != "deavgprime/afterstate"
+        repository != "haawklabs/afterstate"
         or os.environ.get("GITHUB_REF") != "refs/heads/main"
         or os.environ.get("GITHUB_SHA") != revision
     ):

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"github.com/deavgprime/afterstate/internal/cli"
+	"github.com/haawklabs/afterstate/internal/cli"
 	"os"
 	"os/signal"
 	"syscall"

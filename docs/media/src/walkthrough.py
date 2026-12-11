@@ -274,7 +274,7 @@ def outro(d, duration):
         d,
         640,
         513,
-        "github.com/deavgprime/afterstate",
+        "github.com/haawklabs/afterstate",
         25,
         C["lime"],
         weight="700",

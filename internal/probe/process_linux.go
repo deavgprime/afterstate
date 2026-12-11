@@ -5,7 +5,7 @@ package probe
 import (
 	"errors"
 	"fmt"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 	"golang.org/x/sys/unix"
 	"io"
 	"net"
