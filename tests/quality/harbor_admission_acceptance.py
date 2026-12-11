@@ -34,6 +34,8 @@ CASES = (
     "cancel-start",
     "cancel-exec",
     "cancel-stop",
+    "cancel-upload",
+    "cancel-download",
     "swapped-result",
     "lost-create-response",
 )
@@ -145,6 +147,15 @@ class Agent(BaseAgent):
         STATE["agent"].append(environment.context_id)
         if STATE["case"] == "step-error" and instruction == "prepare":
             raise TimeoutError("controlled step timeout")
+        if STATE["case"] in ("cancel-upload", "cancel-download"):
+            with tempfile.TemporaryDirectory() as directory:
+                target = Path(directory) / "payload"
+                target.write_text("transfer control")
+                STATE["transfer_pending"] = True
+                if STATE["case"] == "cancel-upload":
+                    await environment.upload_file(target, "/tmp/transfer-control")
+                else:
+                    await environment.download_file("/staging", target)
         if STATE["case"] == "cancel-exec":
             STATE["event"].set()
             await environment.exec("sleep 30")
@@ -270,10 +281,30 @@ async def scenario(root, case):
             raise RuntimeFailure("controlled_lost_create_response")
         return output
 
+    original_capture = _harbor_provider.capture
+
+    async def controlled_capture(args, *positional, **kwargs):
+        output = await original_capture(args, *positional, **kwargs)
+        # Cancel after real copy completion but before the fenced call returns.
+        # In-flight child cancellation requires a separate transport control.
+        if STATE.get("transfer_pending") and args[3:4] == ["cp"]:
+            assert output[0] == 0, "copy must succeed before cancellation injection"
+            STATE["transfer_pending"] = False
+            STATE["event"].set()
+            try:
+                await asyncio.wait_for(asyncio.Event().wait(), timeout=5)
+            except asyncio.CancelledError:
+                STATE["transfer_interrupted"] = True
+                raise
+        return output
+
     result = None
     raised = None
     try:
-        with patch.object(_harbor_provider, "_command", side_effect=controlled_command):
+        with (
+            patch.object(_harbor_provider, "_command", side_effect=controlled_command),
+            patch.object(_harbor_provider, "capture", side_effect=controlled_capture),
+        ):
             result = await evaluate_async(
                 configs, image=IMAGE, work_dir=root / "run", configure_trial=configure
             )
@@ -287,6 +318,8 @@ async def scenario(root, case):
                 cancel_task.cancel()
             await asyncio.gather(cancel_task, return_exceptions=True)
     assert (raised is not None) == (expected_error is not None), (case, raised)
+    if case in ("cancel-upload", "cancel-download"):
+        assert STATE.get("transfer_interrupted"), "transfer handoff was not interrupted"
     expected = 2 if case == "clean" else 1
     assert len(STATE["constructed"]) == expected, (case, STATE)
     admitted_ids = set(STATE["constructed"])
