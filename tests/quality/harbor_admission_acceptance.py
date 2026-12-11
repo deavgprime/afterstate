@@ -291,7 +291,11 @@ async def scenario(root, case):
             assert output[0] == 0, "copy must succeed before cancellation injection"
             STATE["transfer_pending"] = False
             STATE["event"].set()
-            await asyncio.sleep(0.4)
+            try:
+                await asyncio.wait_for(asyncio.Event().wait(), timeout=5)
+            except asyncio.CancelledError:
+                STATE["transfer_interrupted"] = True
+                raise
         return output
 
     result = None
@@ -314,6 +318,8 @@ async def scenario(root, case):
                 cancel_task.cancel()
             await asyncio.gather(cancel_task, return_exceptions=True)
     assert (raised is not None) == (expected_error is not None), (case, raised)
+    if case in ("cancel-upload", "cancel-download"):
+        assert STATE.get("transfer_interrupted"), "transfer handoff was not interrupted"
     expected = 2 if case == "clean" else 1
     assert len(STATE["constructed"]) == expected, (case, STATE)
     admitted_ids = set(STATE["constructed"])
