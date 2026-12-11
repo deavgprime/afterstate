@@ -434,6 +434,12 @@ async def scenario(root, case):
         assert tuple(item.id for item in result.trials) == tuple(STATE["constructed"])
         assert final["phase"] == "closed"
         assert final["counts"] == {"verified": 2, "failed": 0, "unknown": 0}
+        assert final["timings"]["unavailable"] == 0
+        for operation in ("boundary_decision", "verification"):
+            timing = final["timings"][operation]
+            assert timing["verified"]["count"] == 2
+            assert 0 < timing["verified"]["sum"] < float("inf")
+            assert timing["failed"]["count"] == timing["unknown"]["count"] == 0
         for item in result.trials:
             assert item.id in admitted_ids and not item.recorded_exceptions()
             assert item.verifier_result.rewards == {"reward": 7.0}

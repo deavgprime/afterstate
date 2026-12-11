@@ -59,6 +59,8 @@ finally:
 
 The holder retains fixed-size count/sum statistics for its lifetime and rejects concurrent use. Rendering starts no listener and performs no cleanup. Timing uses a monotonic clock; invalid timing or exhausted numeric bounds omit that sample and increment a bounded availability counter, without replacing the operation's result or exception. The summary provides counts and sums, not percentiles. Cancellation timing ends when the public call raises; it does not independently prove guest quiescence. Keep metric export outside the operation and handle any exporter failure separately.
 
+If admission metadata is missing or corrupt, guidance and live snapshots may be unavailable. Use `python -m afterstate.recovery recover WORK_DIR` directly with the intact ownership journal. Recovery does not rebuild admission metadata or restore a permit.
+
 Recovery never admits new work into a quarantined run. After successful cleanup, start a new run in a new work directory. The original failed or unknown outcome remains available.
 
 ## Observe a run
