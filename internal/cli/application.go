@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 )
 
 func application(args []string, in io.Reader, out, diagnostics io.Writer) int {

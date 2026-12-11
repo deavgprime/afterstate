@@ -5,7 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 	"io"
 	"os"
 )

@@ -45,9 +45,9 @@ class ReleaseTests(unittest.TestCase):
             "head_branch": "main",
             "event": "push",
             "conclusion": "success",
-            "head_repository": {"full_name": "deavgprime/afterstate"},
+            "head_repository": {"full_name": "haawklabs/afterstate"},
         }
-        self.assertTrue(trusted_run(valid, "a" * 40, "deavgprime/afterstate"))
+        self.assertTrue(trusted_run(valid, "a" * 40, "haawklabs/afterstate"))
         for field, value in (
             ("head_sha", "b" * 40),
             ("event", "pull_request"),
@@ -57,10 +57,10 @@ class ReleaseTests(unittest.TestCase):
         ):
             invalid = dict(valid)
             invalid[field] = value
-            self.assertFalse(trusted_run(invalid, "a" * 40, "deavgprime/afterstate"))
+            self.assertFalse(trusted_run(invalid, "a" * 40, "haawklabs/afterstate"))
 
     def test_complete_release_gate(self):
-        repository = "deavgprime/afterstate"
+        repository = "haawklabs/afterstate"
         revision = "a" * 40
         environment = {
             "GITHUB_REPOSITORY": repository,

@@ -5,7 +5,7 @@ package adapter
 import (
 	"bytes"
 	"encoding/hex"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 )
 
 func validHex(s string, n int) bool {

@@ -4,7 +4,7 @@ package probe
 
 import (
 	"errors"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 	"golang.org/x/sys/unix"
 	"unsafe"
 )

@@ -5,7 +5,7 @@ package adapter
 import (
 	"context"
 	"encoding/json"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 	"os"
 	"path/filepath"
 	"testing"

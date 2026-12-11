@@ -4,7 +4,7 @@ package probe
 
 import (
 	"bytes"
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 	"io"
 	"net"
 	"os"

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deavgprime/afterstate/audit"
+	"github.com/haawklabs/afterstate/audit"
 )
 
 func TestApplicationCLI(t *testing.T) {
