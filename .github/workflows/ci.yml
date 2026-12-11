@@ -29,6 +29,11 @@ jobs:
         run: |
           python3 tests/quality/publication.py
           git diff --check
+      - name: Verify generated documentation diagrams
+        run: |
+          git ls-files --error-unmatch docs/media/how-it-works.svg docs/media/how-it-works-static.svg docs/media/disposal-admission.svg docs/media/disposal-admission-static.svg docs/media/live-observation.svg docs/media/live-observation-static.svg docs/media/recovery.svg docs/media/recovery-static.svg
+          python3 docs/media/src/diagrams.py
+          git diff --exit-code -- docs/media
 
   unit:
     name: Unit (${{ matrix.os }})
