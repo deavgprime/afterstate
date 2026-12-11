@@ -2,7 +2,7 @@
 
 The Python package evaluates supplied OS lifecycle evidence through a separately installed Afterstate executable. It validates the report contract and returns all four outcomes as data: pass (0), contract violation (1), execution error (2), or incomplete coverage (3). The Go core interprets evidence. This client does not collect evidence or authenticate its origin.
 
-The supported path is Linux with Python 3.11 or 3.12 and core version `0.1.0-dev`. The base package uses only the Python standard library. The optional [Inspect integration](inspect.md) supports owned local Docker evaluations. Clone and application evidence are outside the package interface. Existing direct-file examples remain separate compatibility fixtures.
+The supported path is Linux with Python 3.11 or 3.12 and core version `0.1.0-dev`. The base package uses only the Python standard library. The optional [Inspect integration](inspect.md) supports owned local Docker evaluations. The [Harbor integration](harbor.md) supports serial offline local trials on Python 3.12 with independent disposal verification. Clone and application evidence are outside the package interface. Existing direct-file examples remain separate compatibility fixtures.
 
 ## Build and install
 
