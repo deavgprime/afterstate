@@ -277,6 +277,12 @@ async def scenario(args, name):
             assert trace.index(("solver", sample.id)) < trace.index(("scorer", sample.id))
             assert trace.index(("scorer", sample.id)) < trace.index(("cleanup", sample.id))
         assert final["counts"] == {"verified": 2, "failed": 0, "unknown": 0}
+        assert final["timings"]["unavailable"] == 0
+        for operation in ("boundary_decision", "verification"):
+            timing = final["timings"][operation]
+            assert timing["verified"]["count"] == 2
+            assert 0 < timing["verified"]["sum"] < float("inf")
+            assert timing["failed"]["count"] == timing["unknown"]["count"] == 0
     elif name == "retained":
         assert final["reason"] == "disposal_failed" and final["counts"]["failed"] == 1
     elif name not in {"activation-write", "reservation-write"}:
