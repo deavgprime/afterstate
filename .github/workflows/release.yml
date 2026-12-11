@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          while read -r checksum asset; do
+          while read -r _checksum asset; do
             gh attestation verify "dist/release/$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA" --source-ref refs/heads/main --deny-self-hosted-runners
           done < dist/release/SHA256SUMS
           release_flags=()
